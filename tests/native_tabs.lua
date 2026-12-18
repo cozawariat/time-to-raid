@@ -5,6 +5,7 @@ local addon, env = client.namespace, client.env
 local createFrame = env.CreateFrame
 env.CreateFrame = function(kind, name, parent, template)
     local frame = createFrame(kind, name, parent)
+    if parent then frame:SetFrameLevel(parent:GetFrameLevel() + 1) end
     if template == "PanelTopTabButtonTemplate" then
         frame.Middle, frame.MiddleActive, frame.MiddleHighlight = frame:CreateTexture(), frame:CreateTexture(), frame:CreateTexture()
         frame.TabTextures = { frame.Middle, frame.MiddleActive, frame.MiddleHighlight }
@@ -27,6 +28,17 @@ local sidebarTabs = addon.Window.views.calendar.sidebarTabs
 assert(sidebarTabs.events:IsShown())
 local daily = addon.Window.views.calendar.forecast.availability
 local weekly = addon.Window.views.availability.rows[1]
+local raids = addon.Window.views.raids
+local controls = { weekly.start, daily.start, raids.date, raids.start, addon.Window.views.calendar.invite.manage }
+for _, control in ipairs(controls) do
+    local visual = control.nativeVisual
+    assert(control.nativePainted and visual:IsShown(), "The native control draws its background")
+    assert(visual:GetFrameLevel() == control:GetFrameLevel() and visual:GetFrameLevel() > control.parent:GetFrameLevel(),
+        "The native background draws above the row or banner")
+end
+weekly.start:SetEnabled(false)
+assert(weekly.start.nativeVisual:IsShown(), "Disabling the time picker keeps its background")
+
 local function checkRoundChoices()
     for _, group in ipairs({ daily.likelihood, daily.duration, weekly.likelihood, weekly.duration }) do
         local button = group.buttons[1]
@@ -54,5 +66,8 @@ checkSelectedPair(tabs.availability, tabs.calendar)
 
 addon.Theme.Select("Graphite")
 checkRoundChoices()
+for _, control in ipairs(controls) do
+    assert(not control.nativeVisual:IsShown() and control.surface[1]:IsShown(), "Graphite restores its own background")
+end
 assert(tabs.availability.label.anchor[2] == tabs.availability and tabs.availability.label.anchor[5] == nil)
 assert(sidebarTabs.availability.label.anchor[2] == sidebarTabs.availability and sidebarTabs.availability.label.anchor[5] == nil)

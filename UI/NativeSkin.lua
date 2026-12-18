@@ -5,11 +5,12 @@ local Theme = TTR.Theme
 local tabTopInset = 4
 local selectedLabelInset, unselectedLabelInset = 7, 9
 
-local function template(owner, kind, name)
+local function template(owner, kind, name, levelOffset)
     local ok, frame = pcall(CreateFrame, kind, nil, owner, name)
     if not ok then return end
     frame:SetAllPoints(owner)
-    frame:SetFrameLevel(math.max(0, owner:GetFrameLevel() - 1))
+    -- Input and button backgrounds stay above the control's parent artwork at offset zero.
+    frame:SetFrameLevel(math.max(0, owner:GetFrameLevel() + (levelOffset or -1)))
     return frame
 end
 
@@ -77,7 +78,7 @@ local function panel(owner)
 end
 
 local function input(owner)
-    local result = template(owner, "EditBox", "InputBoxTemplate")
+    local result = template(owner, "EditBox", "InputBoxTemplate", 0)
     if result then
         result:SetAutoFocus(false)
         result:EnableMouse(false)
@@ -95,7 +96,7 @@ end
 local function button(owner)
     local quiet = owner.skinStyle == "quiet" and owner.nativeKind ~= "panelButton"
     local name = quiet and "UIMenuButtonStretchTemplate" or "UIPanelButtonTemplate"
-    local result = template(owner, "Button", name)
+    local result = template(owner, "Button", name, 0)
     if result then result:EnableMouse(false) end
     return result
 end
