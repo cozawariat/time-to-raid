@@ -123,13 +123,13 @@ end
 
 function Sync.Reply(id, answer)
     local raid = TTR.guildData and TTR.guildData.raids[id]
-    if not Guild.me or not Events.IsOpen(raid) or (answer ~= "yes" and answer ~= "no") then return end
+    if not Guild.raidMembers[TTR.playerID] or not Events.IsOpen(raid) or (answer ~= "yes" and answer ~= "no") then return end
     return saveReply(id, TTR.playerID, answer)
 end
 
 function Sync.AddAttendee(id, member)
     local raid = TTR.guildData and TTR.guildData.raids[id]
-    if not Guild.members[member] or not Events.CanManage(raid) or not Events.IsOpen(raid) then return end
+    if not Guild.raidMembers[member] or not Events.CanManage(raid) or not Events.IsOpen(raid) then return end
     return saveReply(id, member, "yes", TTR.playerID)
 end
 

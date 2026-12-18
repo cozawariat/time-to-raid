@@ -1,6 +1,7 @@
-return function(runtime, leader, peer)
+return function(runtime, leaderClient, peer)
+    local leader = leaderClient.namespace
     local Zone, Date, Planner = leader.TimeZone, leader.Date, leader.Planner
-    local warsaw = Zone.Default
+    local warsaw = Zone.LegacyWarsaw
     local winter = Date.Day(2027, 1, 18)
     local summer = Date.Day(2027, 7, 19)
     local springChange = Date.Day(2027, 3, 28)
@@ -73,4 +74,49 @@ return function(runtime, leader, peer)
     assert(table.concat(leader.Theme.Names, ", ") == "Graphite, WoW Native")
     leader.Theme.Select("Graphite")
     assert(leader.Window.title.texture:find("TitleCinzel%.tga$"))
+
+    leader.Window.Show("availability")
+    local field = leader.Window.views.availability.zone
+    assert(field.value == warsaw, "The picker keeps the zone of an existing profile")
+    field:SetValue("UTC-12:00")
+    field:Click()
+    local menu, examples = field.menu, {}
+    assert(#Zone.Options == 40 and not menu.previous:IsEnabled())
+    while true do
+        for _, row in ipairs(menu.rows) do
+            local example = row.example:GetText()
+            assert(example ~= "")
+            examples[row.label:GetText()] = example
+        end
+        if not menu.next:IsEnabled() then break end
+        local previousOffset = menu.offset
+        menu.next:Click()
+        assert(menu.offset > previousOffset)
+    end
+    for _, option in ipairs(Zone.Options) do
+        assert(option.id ~= warsaw and examples[option.label] == option.example)
+    end
+    assert(examples["UTC+00:00"]:find("Reykjavik", 1, true))
+    assert(examples["UTC-02:30"]:find("daylight time", 1, true))
+    assert(examples["UTC+05:45"] == "Kathmandu, Nepal")
+    assert(examples["UTC+13:45"]:find("Chatham Islands", 1, true))
+    menu.rows[#menu.rows]:Click()
+    assert(field.value == "UTC+14:00" and Zone.Offset(field.value, 0) == 840 and not menu:IsShown())
+
+    local env = leaderClient.env
+    local realDate = env.date
+    local systemOffset = 345
+    env.date = function(format, timestamp)
+        if format == "*t" then return realDate("!*t", timestamp + systemOffset * 60) end
+        return realDate(format, timestamp)
+    end
+    assert(Zone.Detect(winter * 86400 + 21 * 3600) == "UTC+05:45", "Detection handles the next local date")
+    field:Click()
+    menu.detect:Click()
+    assert(field.value == "UTC+05:45" and not menu:IsShown())
+    systemOffset = -210
+    assert(Zone.Detect(winter * 86400 + 3600) == "UTC-03:30", "Detection handles the previous local date")
+    systemOffset = 0
+    assert(Zone.Detect() == Zone.UTC)
+    env.date = realDate
 end

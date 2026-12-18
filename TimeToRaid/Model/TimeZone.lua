@@ -1,32 +1,81 @@
 local _, TTR = ...
 local Date = TTR.Date
-local Zone = { Default = "Europe/Warsaw", UTC = "UTC" }
+local Zone = { LegacyWarsaw = "Europe/Warsaw", UTC = "UTC", Options = {} }
 TTR.TimeZone = Zone
 
-local offsets, summer, dailyOffsets = { UTC = 0 }, {}, {}
-Zone.Options = { { Zone.Default, "Europe/Warsaw (Poland)" }, { Zone.UTC, "UTC" } }
-local function addOffset(minute)
-    if minute == 0 then return end
+local offsets, idsByOffset, summer, dailyOffsets = {}, {}, {}, {}
+
+local offsetExamples = {
+    { -720, "Baker and Howland Islands (USA)" },
+    { -660, "Pago Pago, American Samoa" },
+    { -600, "Honolulu, USA" },
+    { -570, "Marquesas Islands, French Polynesia" },
+    { -540, "Anchorage, USA (standard time)" },
+    { -480, "Los Angeles, USA (standard time)" },
+    { -420, "Phoenix, USA" },
+    { -360, "Mexico City, Mexico" },
+    { -300, "New York (standard time), Lima" },
+    { -240, "New York (daylight time), Caracas" },
+    { -210, "St. John's, Canada (standard time)" },
+    { -180, "Buenos Aires, Argentina" },
+    { -150, "St. John's, Canada (daylight time)" },
+    { -120, "Fernando de Noronha, Brazil" },
+    { -60, "Praia, Cape Verde" },
+    { 0, "Reykjavik, London (standard time)" },
+    { 60, "Berlin (standard time), Lagos" },
+    { 120, "Warsaw (daylight time), Johannesburg" },
+    { 180, "Istanbul, Türkiye" },
+    { 210, "Tehran, Iran" },
+    { 240, "Dubai, UAE" },
+    { 270, "Kabul, Afghanistan" },
+    { 300, "Karachi, Pakistan" },
+    { 330, "New Delhi, India" },
+    { 345, "Kathmandu, Nepal" },
+    { 360, "Dhaka, Bangladesh" },
+    { 390, "Yangon, Myanmar" },
+    { 420, "Bangkok, Thailand" },
+    { 480, "Beijing, China" },
+    { 525, "Eucla, Australia" },
+    { 540, "Tokyo, Japan" },
+    { 570, "Darwin, Australia" },
+    { 600, "Brisbane, Australia" },
+    { 630, "Lord Howe Island (standard time)" },
+    { 660, "Nouméa, New Caledonia" },
+    { 720, "Suva, Fiji" },
+    { 765, "Chatham Islands (standard time)" },
+    { 780, "Apia, Samoa" },
+    { 825, "Chatham Islands (daylight time)" },
+    { 840, "Kiritimati, Kiribati" },
+}
+
+for _, entry in ipairs(offsetExamples) do
+    local minute, example = entry[1], entry[2]
     local absolute = math.abs(minute)
-    local key = string.format("UTC%s%02d:%02d", minute < 0 and "-" or "+", math.floor(absolute / 60), absolute % 60)
-    offsets[key] = minute
+    local label = string.format("UTC%s%02d:%02d", minute < 0 and "-" or "+", math.floor(absolute / 60), absolute % 60)
+    local id = minute == 0 and Zone.UTC or label
+    offsets[id] = minute
+    idsByOffset[minute] = id
+    Zone.Options[#Zone.Options + 1] = { id = id, minutes = minute, label = label, example = example }
 end
-for hour = -12, 14 do addOffset(hour * 60) end
-for _, minute in ipairs({ -570, -210, -150, 210, 270, 330, 345, 390, 525, 570, 630, 765, 825 }) do addOffset(minute) end
-local ordered = {}
-for key, value in pairs(offsets) do
-    if key ~= Zone.UTC then ordered[#ordered + 1] = { key, key, value } end
-end
-table.sort(ordered, function(a, b) return a[3] < b[3] end)
-for _, entry in ipairs(ordered) do Zone.Options[#Zone.Options + 1] = entry end
 
 function Zone.Valid(zone)
-    return zone == Zone.Default or offsets[zone] ~= nil
+    return zone == Zone.LegacyWarsaw or offsets[zone] ~= nil
+end
+
+function Zone.Detect(now)
+    now = now or TTR.Now()
+    local clock = date("*t", now)
+    local day = clock and Date.Day(clock.year, clock.month, clock.day)
+    if not day then return end
+
+    local localMinute = day * 1440 + clock.hour * 60 + clock.min
+    return idsByOffset[localMinute - math.floor(now / 60)]
 end
 
 function Zone.Current()
     local profile = TTR.character and TTR.character.profile
-    return profile and (profile.zone or Zone.UTC) or Zone.Default
+    if not profile then return Zone.Detect() or Zone.UTC end
+    return Zone.Valid(profile.zone) and profile.zone or Zone.UTC
 end
 
 local function transitions(year)
@@ -41,7 +90,7 @@ local function transitions(year)
 end
 
 function Zone.Offset(zone, utc)
-    if zone ~= Zone.Default then return offsets[zone] or 0 end
+    if zone ~= Zone.LegacyWarsaw then return offsets[zone] or 0 end
     local day = math.floor(utc / 1440)
     local offset = dailyOffsets[day]
     if offset then return offset end
@@ -58,7 +107,7 @@ end
 
 function Zone.Absolute(zone, day, minute)
     local wall = day * 1440 + minute
-    if zone ~= Zone.Default then return wall - (offsets[zone] or 0) end
+    if zone ~= Zone.LegacyWarsaw then return wall - (offsets[zone] or 0) end
 
     -- Prefer the first occurrence of a repeated hour. Move a skipped time
     -- forward by the DST gap, preserving the selected minutes.

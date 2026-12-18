@@ -4,7 +4,7 @@ local Filters = {}
 TTR.RosterFilters = Filters
 
 function Filters.New()
-    return { ranks = {}, members = {}, roles = {} }
+    return { ranks = {}, members = {}, roles = {}, priority = false }
 end
 
 function Filters.Apply(state, members, profiles)

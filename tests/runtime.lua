@@ -84,7 +84,7 @@ function methods:CreateFontString() return object("fontstring", self) end
 function methods:CreateTexture() return object("texture", self) end
 
 function Runtime.Member(id, name, rank, index)
-    local member = { id = id, name = name, rank = rank, index = index, online = true }
+    local member = { id = id, name = name, rank = rank, index = index, level = 60, online = true }
     Runtime.roster[#Runtime.roster + 1] = member
     return member
 end
@@ -132,7 +132,7 @@ function Runtime.Client(member, saved)
     env.GetNumGuildMembers = function() return #Runtime.roster end
     env.GetGuildRosterInfo = function(index)
         local guildmate = Runtime.roster[index]
-        return guildmate.name, guildmate.rank, guildmate.index, 60, "", "", "", "", guildmate.online,
+        return guildmate.name, guildmate.rank, guildmate.index, guildmate.level, "", "", "", "", guildmate.online,
             0, "MAGE", 0, 0, false, false, 0, guildmate.id
     end
     env.C_ChatInfo = {

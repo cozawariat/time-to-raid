@@ -3,6 +3,7 @@ local W, Guild, FilterModel = TTR.W, TTR.Guild, TTR.RosterFilters
 local PlayerTooltip = TTR.PlayerTooltip
 local Filters = {}
 TTR.CalendarFilters = Filters
+local defaultDuration = 120
 
 local function count(values)
     local total = 0
@@ -44,7 +45,7 @@ end
 local function refreshPicker(group)
     local picker = group.picker
     local query = TTR.Trim(picker.search:GetText()):lower()
-    picker.entries = FilterModel.Options(picker.kind, Guild.members, query)
+    picker.entries = FilterModel.Options(picker.kind, Guild.raidMembers, query)
     showRows(picker, group.state[picker.kind])
 end
 
@@ -83,7 +84,7 @@ local function createPicker(group)
             group.onChange()
         end, false, "field"), picker, 12, 68 + (index - 1) * 27)
         PlayerTooltip.Attach(row, function(self)
-            if picker.kind == "members" and self.entry then return Guild.members[self.entry.key] end
+            if picker.kind == "members" and self.entry then return Guild.raidMembers[self.entry.key] end
         end, "ANCHOR_RIGHT")
         row.label:ClearAllPoints()
         row.label:SetPoint("LEFT", row, "LEFT", 9, 0)
@@ -122,6 +123,26 @@ local function openPicker(group, owner, kind, title)
     picker:Show()
 end
 
+local function createPriority(group)
+    local button = CreateFrame("Button", nil, group)
+    button:SetSize(55, 23)
+    button.check = W.At(W.Panel(button, 16, 16, "field", "check", "fieldEdge"), button, 0, 3)
+    button.check.nativeKind = "checkbox"
+    button.check:EnableMouse(false)
+    button.tick = W.Icon(button.check, "Check", 11, "accent")
+    button.tick:SetPoint("CENTER")
+    button.label = W.Caption(button, "Prio", 22, 4, 11, "text", nil, "semibold")
+    button:SetScript("OnClick", function()
+        group.state.priority = not group.state.priority
+        group.onChange()
+    end)
+    W.Tooltip(button, function()
+        return string.format("Adds %d points for each available Tank or Healer.\nEach character receives one bonus.",
+            TTR.HeatmapScoring.Current().priority)
+    end)
+    return button
+end
+
 function Filters.Create(parent, x, y, width, onChange)
     local group = CreateFrame("Frame", nil, parent)
     group:SetSize(width, 24)
@@ -141,11 +162,18 @@ function Filters.Create(parent, x, y, width, onChange)
         end, false, "pill", 11), group, 198 + (index - 1) * 60, 0)
         group.roleButtons[role] = button
     end
+    local lastRole = group.roleButtons[TTR.Roles[#TTR.Roles]]
+    group.duration = W.Select(group, 64, W.DurationOptions, defaultDuration, onChange, 23, nil,
+        "Time slot length.\nOnly players available for the full slot count.")
+    group.duration:SetPoint("TOPLEFT", lastRole, "TOPRIGHT", 11, 0)
+    group.priority = createPriority(group)
+    group.priority:SetPoint("TOPLEFT", group.duration, "TOPRIGHT", 12, 0)
     group.clear = W.Button(group, 59, 23, "Reset", function()
         W.CloseMenu()
         group.state = FilterModel.New()
+        group.duration:SetValue(defaultDuration)
         group.onChange()
-    end, false, "quiet", 11)
+    end, false, "quiet", 11, false)
     group.clear:SetPoint("TOPRIGHT", group, "TOPRIGHT")
     return group
 end
@@ -166,6 +194,20 @@ function Filters.Refresh(group)
     end
     group.ranks:SetEnabled(Guild.me ~= nil)
     group.members:SetEnabled(Guild.me ~= nil)
-    group.clear:SetEnabled(rankCount > 0 or memberCount > 0 or next(group.state.roles) ~= nil)
+    local priority = group.state.priority
+    local hasGuild = Guild.me ~= nil
+    group.priority:SetEnabled(hasGuild)
+    group.priority.check.checked = priority
+    group.priority.check.edge = priority and "accent" or "fieldEdge"
+    W.Paint(group.priority.check)
+    group.priority.tick:SetShown(priority and not group.priority.check.nativePainted)
+    W.Color(group.priority.label, not hasGuild and "muted" or priority and "accent" or "text")
+
+    local active = rankCount > 0 or memberCount > 0 or next(group.state.roles) ~= nil or priority or group.duration.value ~= defaultDuration
+    group.clear.fill = active and "logo" or "shell"
+    group.clear.edge = active and "accent" or "buttonEdge"
+    W.Color(group.clear.label, active and "accent" or "muted")
+    group.clear:SetEnabled(active)
+    W.Paint(group.clear)
     if group.picker and W.openMenu == group.picker then refreshPicker(group) end
 end

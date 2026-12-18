@@ -46,7 +46,7 @@ events:SetScript("OnEvent", function(_, event, ...)
             TTR.Sync.Request()
         end)
     elseif event == "CHAT_MSG_ADDON" then
-        TTR.Sync.Receive(...)
+        if TTR.Sync.Receive(...) and TTR.Window.active == "availability" then TTR.Window.RequestRefresh() end
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
         TTR.Notifications.Anchor()
     else

@@ -15,7 +15,7 @@ end
 local function details(raid)
     local going = 0
     for member, reply in pairs(TTR.guildData.replies[raid.id] or {}) do
-        if reply.answer == "yes" and TTR.Guild.members[member] then going = going + 1 end
+        if reply.answer == "yes" and TTR.Guild.raidMembers[member] then going = going + 1 end
     end
     local result = string.format("%dh", raid.duration / 60)
     local size = Instances.PlayerLimit(raid)

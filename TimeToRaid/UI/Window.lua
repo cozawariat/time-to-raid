@@ -201,8 +201,10 @@ function Window.RequestRefresh()
         if not Window.frame:IsShown() then return end
         local key = Window.active
         local view = Window.views[key]
-        if key == "availability" then updateNavigation() end
-        if key == "calendar" then TTR.Calendar.Refresh(view)
+        if key == "availability" then
+            updateNavigation()
+            TTR.Availability.Refresh(view)
+        elseif key == "calendar" then TTR.Calendar.Refresh(view)
         elseif key == "raids" then TTR.Raids.Refresh(view)
         elseif key == "settings" then TTR.Settings.Refresh(view) end
     end)

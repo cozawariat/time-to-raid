@@ -89,4 +89,4 @@ assert(view.sectionTitle:IsShown() and view.sectionTitle:GetText() == "Availabil
 local nextYear, nextMonth = Date.OffsetMonth(view.year, view.month, 1)
 view.day = Date.Day(nextYear, nextMonth, 1)
 Calendar.Refresh(view)
-assert(view.forecast.time:GetText() == "21:00 +3h", "The selected-day forecast uses the current duration outside the month grid")
+assert(view.forecast.time:GetText() == "21:00 +2h", "The selected-day forecast uses the current duration outside the month grid")

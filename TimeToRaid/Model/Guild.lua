@@ -1,5 +1,5 @@
 local _, TTR = ...
-local Guild = { members = {}, names = {}, shortNames = {}, ranks = {} }
+local Guild = { members = {}, raidMembers = {}, names = {}, shortNames = {}, ranks = {} }
 TTR.Guild = Guild
 
 local function alias(map, name, entry)
@@ -36,7 +36,8 @@ function Guild.Refresh()
     local hadOnlinePeer = Guild.hasOnlinePeer
     Guild.hasOnlinePeer = false
     Guild.key = key
-    Guild.members, Guild.names, Guild.shortNames, Guild.ranks = {}, {}, {}, {}
+    Guild.members, Guild.raidMembers = {}, {}
+    Guild.names, Guild.shortNames, Guild.ranks = {}, {}, {}
     Guild.me = nil
     TTR.guildData = nil
     if not key then return changed end
@@ -49,13 +50,15 @@ function Guild.Refresh()
     TTR.guildData = data
 
     for index = 1, count do
-        local name, rank, order, _, _, _, _, _, online, _, class, _, _, _, _, _, id = GetGuildRosterInfo(index)
+        local name, rank, order, level, _, _, _, _, online, _, class, _, _, _, _, _, id = GetGuildRosterInfo(index)
         local readable = not issecretvalue or
             not (issecretvalue(name) or issecretvalue(rank) or issecretvalue(order) or issecretvalue(id) or issecretvalue(online))
         if readable and name and id and type(order) == "number" then
             if issecretvalue and issecretvalue(class) then class = nil end
+            if issecretvalue and issecretvalue(level) then level = nil end
             local entry = { id = id, name = name, rank = rank, order = order, online = online, class = class }
             Guild.members[id] = entry
+            if level == 60 then Guild.raidMembers[id] = entry end
             alias(Guild.names, name, entry)
             alias(Guild.shortNames, name:match("^[^-]+") or name, entry)
             if rank then Guild.ranks[order] = rank end

@@ -11,6 +11,11 @@ function Daily.Times(profile, day)
     return profile and profile.dailyTimes and profile.dailyTimes.entries[day]
 end
 
+function Daily.HasOverride(profile, day)
+    if not profile then return false end
+    return Daily.Override(profile, day) ~= nil or Daily.Times(profile, day) ~= nil or profile.excluded[day] == true
+end
+
 function Daily.WithLevel(entry, level)
     if entry and level ~= nil and level ~= entry.level then
         return { level = level, start = entry.start, duration = entry.duration }

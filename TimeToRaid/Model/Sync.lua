@@ -563,6 +563,7 @@ local function acceptDeletion(fields, sender, cached)
 end
 
 local function storeReply(raidID, id, reply, cached)
+    if reply.answer ~= "removed" and not Guild.raidMembers[id] then return end
     local data = TTR.guildData
     local event = data.raids[raidID]
     if event and event.activity and not Instances.IsRaid(event) then return end
@@ -760,12 +761,13 @@ function Sync.Receive(prefix, packet, channel, senderName)
     local message = Wire.Assemble(packet, sender.id, TTR.Now())
     local fields = message and Wire.Decode(message)
     if not fields then return end
+    local firstContact = Sync.peers[sender.id] == nil
     Sync.peers[sender.id] = TTR.Now()
 
     local kind = fields[2]
     local changed
-    if Receipts.Receive(kind, fields, channel, sender) then return end
-    if Diff.Receive(kind, fields, channel, sender) then return end
+    if Receipts.Receive(kind, fields, channel, sender) then return firstContact end
+    if Diff.Receive(kind, fields, channel, sender) then return firstContact end
     if kind == "H" and #fields == 2 and channel == "GUILD" then
         if not Diff.Modern(sender) then snapshot(sender) end
     elseif channel == "WHISPER" and kind == "O" and #fields == 3 and Sync.offers then
@@ -802,6 +804,7 @@ function Sync.Receive(prefix, packet, channel, senderName)
         elseif kind == "x" then changed = acceptDeletion(fields, sender, true) end
     end
     if changed then TTR.Changed() end
+    return firstContact
 end
 
 local function publishChange(...)

@@ -1,5 +1,6 @@
 local _, TTR = ...
 local W = TTR.W
+local Instances = TTR.Instances
 local CalendarDay = {}
 TTR.CalendarDay = CalendarDay
 
@@ -7,17 +8,34 @@ local function hideTooltip(owner)
     if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
 end
 
-local function showEvents(cell)
-    local events = cell.events
-    local total = events and #events or 0
-    local capacity = #cell.indicators
-    local overflow = total > capacity
-    if overflow then capacity = capacity - 1 end
-    cell.pages = math.max(1, math.ceil(total / capacity))
-    cell.page = math.max(1, math.min(cell.page, cell.pages))
-    local first = (cell.page - 1) * capacity + 1
+local function previewPair(events, now, overflow)
+    if not overflow then return events[1], events[2] end
+    local first, upcomingIndex = Instances.FirstUpcoming(events, now)
+    if first then return first, events[upcomingIndex + 1] or events[upcomingIndex - 1] end
+    return events[#events], events[#events - 1]
+end
+
+local function tilePreviews(events, now, overflow)
+    if not events then return end
+    if #events < 2 or TTR.db.showScheduledRaidsFirst == false then return previewPair(events, now, overflow) end
+
+    local scheduled, proposals = {}, {}
+    for _, raid in ipairs(events) do
+        local group = raid.status == "scheduled" and scheduled or proposals
+        group[#group + 1] = raid
+    end
+    local firstScheduled, secondScheduled = previewPair(scheduled, now, overflow)
+    if secondScheduled then return firstScheduled, secondScheduled end
+    local firstProposal, secondProposal = previewPair(proposals, now, overflow)
+    if firstScheduled then return firstScheduled, firstProposal end
+    return firstProposal, secondProposal
+end
+
+local function showEvents(cell, events, now)
+    local overflow = events ~= nil and #events > #cell.indicators
+    local first, second = tilePreviews(events, now, overflow)
     for index, badge in ipairs(cell.indicators) do
-        local raid = index <= capacity and events and events[first + index - 1]
+        local raid = index == 1 and first or second
         badge.event = raid
         badge:SetShown(raid and true or false)
         if raid then
@@ -40,26 +58,18 @@ function CalendarDay.Create(parent, width, height, onClick, onHover, onEventClic
     W.Paint(cell.badge)
     cell.count = W.Text(cell.badge, "", 10, "text", nil, "semibold")
     cell.count:SetPoint("CENTER")
-    cell.indicators, cell.page, cell.pages = {}, 1, 1
+    cell.indicators = {}
     cell.onEventHover = onEventHover
-    local size, gap = 24, 4
-    local firstX = (width - 3 * size - 2 * gap) / 2
-
-    local function step(delta)
-        cell.page = (cell.page - 1 + delta) % cell.pages + 1
-        showEvents(cell)
-    end
-    local function wheel(_, delta) if cell.pages > 1 then step(-delta) end end
-    for index = 1, 6 do
-        local x = firstX + (index - 1) % 3 * (size + gap)
-        local y = 27 + math.floor((index - 1) / 3) * 23
-        local badge = W.At(W.Button(cell, size, 21, "", function(self)
+    local badgeWidth, badgeHeight = 24, 21
+    local inset, columnStep = 4, badgeWidth + 4
+    for index = 1, 2 do
+        local x = inset + (index - 1) * columnStep
+        local badge = W.Button(cell, badgeWidth, badgeHeight, "", function(self)
             hideTooltip(self)
             onEventClick(self.event)
-        end, false, "pill", 10), cell, x, y)
+        end, false, "pill", 10)
+        badge:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", x, inset)
         badge.radiusOverride = 10
-        badge:EnableMouseWheel(true)
-        badge:SetScript("OnMouseWheel", wheel)
         badge:HookScript("OnEnter", function(self)
             if self.event then onEventHover(self, self.event, cell.replies[self.event.id].replies) end
         end)
@@ -67,18 +77,20 @@ function CalendarDay.Create(parent, width, height, onClick, onHover, onEventClic
         badge:HookScript("OnHide", hideTooltip)
         cell.indicators[index] = badge
     end
-    cell.more = W.At(W.IconButton(cell, size, 20, "Right", function() step(1) end, "More events", "pill"),
-        cell, firstX + 2 * (size + gap), 50)
-    cell.more:EnableMouseWheel(true)
-    cell.more:SetScript("OnMouseWheel", wheel)
+    cell.more = W.Button(cell, badgeWidth, badgeHeight, "+", function(self)
+        hideTooltip(self)
+        onEventClick(cell.indicators[1].event)
+    end, false, "pill", 14)
+    cell.more:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", inset + 2 * columnStep, inset)
+    cell.more.radiusOverride = 10
+    W.Tooltip(cell.more, "View all events for this day")
+    cell.more:Hide()
 
     local hover = cell:CreateTexture(nil, "ARTWORK", nil, 1)
     hover:SetPoint("TOPLEFT", cell, "TOPLEFT", 2, -2)
     hover:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -2, 2)
     hover:SetColorTexture(1, 1, 1, 0.13)
     hover:Hide()
-    cell:EnableMouseWheel(true)
-    cell:SetScript("OnMouseWheel", wheel)
     cell:HookScript("OnEnter", function(self)
         if not self:IsEnabled() then return end
         hover:Show()
@@ -94,9 +106,8 @@ function CalendarDay.Create(parent, width, height, onClick, onHover, onEventClic
     return cell
 end
 
-function CalendarDay.Update(cell, day, result, events, replies, band, selected, today)
-    if cell.day ~= day then cell.page = 1 end
-    cell.day, cell.events, cell.replies = day, events, replies
+function CalendarDay.Update(cell, day, result, events, replies, band, selected, today, overridden, now)
+    cell.day, cell.replies = day, replies
     local isToday = day == today
     local clickable = day >= today or events ~= nil and #events > 0
     if cell:IsEnabled() ~= clickable then cell:SetEnabled(clickable) end
@@ -104,10 +115,10 @@ function CalendarDay.Update(cell, day, result, events, replies, band, selected, 
     W.Color(cell.label, isToday and "accent" or result and "text" or "muted")
     cell.count:SetText(result and tostring(result.count) or "")
     cell.badge:SetShown(result ~= nil and day >= today)
-    showEvents(cell)
+    showEvents(cell, events, now)
     cell.fill = clickable and result and band or "outside"
     selected = selected and clickable
-    cell.edge = selected and "selected" or isToday and "accent" or "heatEdge"
+    cell.edge = overridden and "availabilityOverride" or selected and "selected" or isToday and "accent" or "heatEdge"
     cell.borderOverride = (selected or isToday) and 2 or nil
     W.Paint(cell)
 end

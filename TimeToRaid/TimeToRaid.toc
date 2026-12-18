@@ -2,7 +2,7 @@
 ## Title: Time to Raid
 ## Notes: Find a guild raid time and RSVP from your calendar.
 ## IconTexture: Interface\AddOns\TimeToRaid\Media\BrandMark.tga
-## Version: 0.6.23
+## Version: 0.6.25
 ## SavedVariables: TimeToRaidDB
 
 Core.lua
@@ -13,6 +13,7 @@ Model/DailyAvailability.lua
 Model/Instances.lua
 Model/RaidComposition.lua
 Model/GameCalendar.lua
+Model/HeatmapScoring.lua
 Model/Planner.lua
 Model/RosterFilters.lua
 Model/Guild.lua
@@ -32,19 +33,24 @@ UI/Widgets.lua
 UI/TimePicker.lua
 UI/TimeZonePicker.lua
 UI/DatePicker.lua
+UI/AvailabilityRoster.lua
 UI/Availability.lua
 UI/RoleIcons.lua
 UI/PlayerTooltip.lua
 UI/Attendees.lua
 UI/EventRoster.lua
+UI/EventCarousel.lua
 UI/WoWCalendarOverlay.lua
 UI/GuildMemberPicker.lua
 UI/EventActions.lua
 UI/CalendarDay.lua
+UI/CalendarAvailability.lua
+UI/TimeSlotCarousel.lua
 UI/CalendarSidebar.lua
 UI/CalendarFilters.lua
 UI/Calendar.lua
 UI/Raids.lua
+UI/HeatmapSettings.lua
 UI/Settings.lua
 UI/SyncIndicator.lua
 UI/Window.lua

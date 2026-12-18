@@ -33,8 +33,8 @@ end
 
 local function filter(picker)
     local query = TTR.Trim(picker.search:GetText()):lower()
-    picker.offset, picker.matches = 1, {}
-    for _, member in pairs(Guild.members) do
+    picker.roster, picker.matches = Guild.raidMembers, {}
+    for _, member in pairs(picker.roster) do
         if member.name:lower():find(query, 1, true) then picker.matches[#picker.matches + 1] = member end
     end
     table.sort(picker.matches, function(left, right) return left.name < right.name end)
@@ -54,9 +54,10 @@ local function createPicker()
     picker.search:SetTextInsets(26, 8, 0, 0)
     local icon = W.Icon(picker.search, "Search", 16, "muted")
     icon:SetPoint("LEFT", picker.search, "LEFT", 7, 0)
-    local placeholder = W.Caption(picker.search, "Search guild roster", 27, 6, 12, "muted")
+    local placeholder = W.Caption(picker.search, "Search level 60 guild members", 27, 6, 12, "muted")
     picker.search:SetScript("OnTextChanged", function(self)
         placeholder:SetShown(self:GetText() == "")
+        picker.offset = 1
         filter(picker)
     end)
     picker.rows, picker.matches, picker.offset = {}, {}, 1
@@ -117,5 +118,7 @@ end
 
 function GuildMemberPicker.Refresh()
     local picker = GuildMemberPicker.picker
-    if picker and W.openMenu == picker then showRows(picker) end
+    if not picker or W.openMenu ~= picker then return end
+    if picker.roster ~= Guild.raidMembers then filter(picker)
+    else showRows(picker) end
 end

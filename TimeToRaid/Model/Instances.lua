@@ -166,7 +166,7 @@ function Instances.Label(activity)
 end
 
 function Instances.FirstUpcoming(list, now)
-    for _, raid in ipairs(list or {}) do
-        if TTR.Date.Absolute(raid.day, raid.start) > now then return raid end
+    for index, raid in ipairs(list or {}) do
+        if TTR.Date.Absolute(raid.day, raid.start) > now then return raid, index end
     end
 end

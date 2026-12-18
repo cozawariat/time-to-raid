@@ -40,6 +40,7 @@ for _, palette in pairs(palettes) do
     palette.none = { 0.58, 0.61, 0.66 }
     palette.proposed = { 1, 0.64, 0.31 }
     palette.scheduled = { 0.38, 0.67, 1 }
+    palette.availabilityOverride = { 0.38, 0.57, 0.75 }
     palette.proposedBadge = { 0.49, 0.24, 0.09 }
     palette.scheduledBadge = { 0.14, 0.31, 0.57 }
     palette.success = { 0.39, 0.83, 0.52 }

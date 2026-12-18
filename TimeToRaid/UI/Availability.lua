@@ -1,8 +1,11 @@
 local _, TTR = ...
 local W, Date, Sync = TTR.W, TTR.Date, TTR.Sync
 local Roles = TTR.PlayerRoles
+local Guild, Roster = TTR.Guild, TTR.AvailabilityRoster
 local Availability = {}
 TTR.Availability = Availability
+local tableLeft, tableTop, rowHeight = 22, 133, 40
+local sidebarWidth, sidebarGap = 322, 16
 
 local intervals = {}
 for days = 1, 7 do
@@ -34,14 +37,37 @@ local function updateTimeFields(row, enabled)
     row.duration:SetEnabled(enabled)
 end
 
+local function layoutSchedule(view, compact)
+    local right = view.right - (compact and sidebarWidth + sidebarGap or 0)
+    local width = right - tableLeft
+    local likelihoodX, startX, durationX, startWidth = 330, 615, 860, 170
+    if compact then likelihoodX, startX, durationX, startWidth = 128, 382, 552, 116 end
+    local tablePanel, tableHead = view.tablePanel, view.tableHead
+    tablePanel:SetWidth(width)
+    tableHead:SetWidth(width - 2)
+    for index, x in ipairs({ 11, likelihoodX, startX, durationX }) do
+        W.At(view.columnLabels[index], tableHead, x - 1, 6)
+    end
+    for index, row in ipairs(view.rows) do
+        local y = 28 + (index - 1) * rowHeight
+        row.rule:SetWidth(width - 2)
+        if row.band then row.band:SetWidth(width - 2) end
+        row.start:SetWidth(startWidth)
+        W.At(row.start, tablePanel, startX, y + 6)
+        W.At(row.duration, tablePanel, durationX, y + (rowHeight - row.duration:GetHeight()) / 2)
+        W.At(row.likelihood, tablePanel, likelihoodX, y + (rowHeight - row.likelihood:GetHeight()) / 2)
+    end
+    W.At(view.save, view, right - view.save:GetWidth(), 463)
+    view.compact = compact
+end
+
 function Availability.Create(parent)
     local view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints()
     view.rows = {}
-    local right = parent:GetWidth() - 22
-    local width = right - 22
-    local likelihoodX, startX, durationX = 330, 615, 860
-    local rowHeight = 40
+    local right = parent:GetWidth() - tableLeft
+    local width = right - tableLeft
+    view.right = right
 
     W.Caption(view, "Availability & Roles", 22, 18, 28, "heading", nil, "display")
     W.Caption(view, "Set when you can usually raid.", 22, 54, 13, "muted")
@@ -64,32 +90,31 @@ function Availability.Create(parent)
     end
     view.roleHint = W.Caption(view, "", 390, 94, 12, "muted")
 
-    local tablePanel = W.At(W.Panel(view, width, 29 + rowHeight * 7, "shell", "table"), view, 22, 133)
+    local tablePanel = W.At(W.Panel(view, width, 29 + rowHeight * 7, "shell", "table"), view, tableLeft, tableTop)
     local tableHead = W.At(W.Panel(tablePanel, width - 2, 27, "tableHead", "tableHead"), tablePanel, 1, 1)
-    for _, column in ipairs({ { "Day", 11 }, { "Likelihood", likelihoodX },
-        { "Start time", startX }, { "Available for", durationX } }) do
-        W.Caption(tableHead, column[1], column[2] - 1, 6, 11, "muted", nil, "semibold")
+    view.tablePanel, view.tableHead, view.columnLabels = tablePanel, tableHead, {}
+    for index, label in ipairs({ "Day", "Likelihood", "Start time", "Available for" }) do
+        view.columnLabels[index] = W.Text(tableHead, label, 11, "muted", nil, "semibold")
     end
 
     for index, weekday in ipairs(Date.Weekdays) do
         local y = 28 + (index - 1) * rowHeight
-        if index % 2 == 1 and index ~= 7 then
-            W.Line(tablePanel, 1, y + 1, width - 2, rowHeight - 1, "tableBand", "BACKGROUND")
-        end
-        W.Line(tablePanel, 1, y, width - 2, 1, "line")
-        W.Caption(tablePanel, weekday, 11, y + 11, 13, "text", nil, "semibold")
         local row = {}
-        row.start = W.At(TTR.TimePicker.Field(tablePanel, 170, 27), tablePanel, startX, y + 6)
-        row.duration = W.At(W.AvailabilityDurationChoices(tablePanel), tablePanel, durationX, y + 6)
-        row.likelihood = W.At(W.LikelihoodChoices(tablePanel,
-            function(level) updateTimeFields(row, level > 0) end), tablePanel, likelihoodX, y + 6)
+        if index % 2 == 1 and index ~= 7 then
+            row.band = W.Line(tablePanel, 1, y + 1, width - 2, rowHeight - 1, "tableBand", "BACKGROUND")
+        end
+        row.rule = W.Line(tablePanel, 1, y, width - 2, 1, "line")
+        W.Caption(tablePanel, weekday, 11, y + 11, 13, "text", nil, "semibold")
+        row.start = TTR.TimePicker.Field(tablePanel, 170, 27)
+        row.duration = W.AvailabilityDurationChoices(tablePanel)
+        row.likelihood = W.LikelihoodChoices(tablePanel, function(level) updateTimeFields(row, level > 0) end)
         row.likelihood:SetValue(0)
         row.duration:SetValue(180)
         view.rows[index] = row
     end
 
     view.status = W.Status(view, 22, 475, 630)
-    view.save = W.At(W.Button(view, 153, 32, "Save availability", function()
+    view.save = W.Button(view, 153, 32, "Save availability", function()
         local days = {}
         for index, row in ipairs(view.rows) do
             days[index] = { level = row.likelihood.value, start = row.start.value, duration = row.duration.value }
@@ -98,11 +123,27 @@ function Availability.Create(parent)
         if Sync.SaveProfile(days, profile and profile.excluded or {}, view.interval.value, view.roles, view.zone.value) then
             view.status:SetText(TTR.Guild.me and "Availability and roles saved." or "Availability and roles saved on this character.")
         end
-    end, true), view, right - 153, 463)
+    end, true)
+    layoutSchedule(view, false)
     return view
 end
 
+function Availability.Refresh(view)
+    local allowed = Guild.CanSchedule(Guild.me)
+    if allowed ~= view.compact then layoutSchedule(view, allowed) end
+    if not allowed then
+        if view.sidebar then view.sidebar:Hide() end
+        return
+    end
+    if not view.sidebar then
+        view.sidebar = W.At(Roster.Create(view, sidebarWidth), view, view.right - sidebarWidth, tableTop)
+    end
+    Roster.Refresh(view.sidebar)
+    view.sidebar:Show()
+end
+
 function Availability.Open(view)
+    Availability.Refresh(view)
     if view.loaded then return end
     view.loaded = true
     local profile = TTR.character.profile

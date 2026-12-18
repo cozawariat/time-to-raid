@@ -2,6 +2,7 @@ local _, TTR = ...
 local W, Guild = TTR.W, TTR.Guild
 local Settings = {}
 TTR.Settings = Settings
+local permissionsTop = 320
 
 local function rankList()
     local names, seen = {}, {}
@@ -19,6 +20,28 @@ local function rankList()
     return names
 end
 
+local function checkButton(parent, width, label, action)
+    local button = W.Button(parent, width, 34, label, action, false, "button", nil, false)
+    button.fill, button.edge = "card", "line"
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", button, "LEFT", 34, 0)
+    button.check = W.At(W.Panel(button, 16, 16, "field", "check", "fieldEdge"), button, 10, 9)
+    button.check.nativeKind = "checkbox"
+    button.check:EnableMouse(false)
+    button.tick = W.Icon(button.check, "Check", 13, "accentText")
+    button.tick:SetPoint("CENTER")
+    return button
+end
+
+local function setChecked(button, checked)
+    local check = button.check
+    check.checked = checked
+    check.fill = checked and "accent" or "field"
+    check.edge = checked and "accent" or "fieldEdge"
+    W.Paint(check)
+    button.tick:SetShown(checked and not check.nativePainted)
+end
+
 function Settings.Refresh(view)
     local master = Guild.me and Guild.me.order == 0
     local policy = TTR.guildData and TTR.guildData.policy
@@ -29,6 +52,7 @@ function Settings.Refresh(view)
         end
     end
     view.theme:SetValue(TTR.Theme.CurrentName())
+    setChecked(view.scheduledFirst, TTR.db.showScheduledRaidsFirst ~= false)
 
     local ranks = rankList()
     for index, slot in ipairs(view.ranks) do
@@ -37,11 +61,7 @@ function Settings.Refresh(view)
         slot.rank = rank and rank.name
         if slot.rank then
             slot.label:SetText((slot.rank:gsub("|", "||")))
-            slot.check.fill = view.draft[slot.rank] and "accent" or "field"
-            slot.check.edge = view.draft[slot.rank] and "accent" or "fieldEdge"
-            slot.check.checked = view.draft[slot.rank] == true
-            W.Paint(slot.check)
-            slot.tick:SetShown(slot.check.checked and not slot.check.nativePainted)
+            setChecked(slot, view.draft[slot.rank] == true)
         end
     end
     view.save:SetShown(master == true)
@@ -52,9 +72,9 @@ function Settings.Refresh(view)
     else status = "Your Guild Master manages which ranks can propose and schedule raids." end
     view.permissions:SetText(status)
     local rows = master and math.ceil(math.min(#ranks, #view.ranks) / 3) or 0
-    local footerY = 207 + rows * 39 + (master and 44 or 6)
-    W.At(view.save, view, view.right - 146, 206 + rows * 39)
-    W.At(view.notice, view, 22, 216 + rows * 39)
+    local footerY = permissionsTop + 59 + rows * 39 + (master and 44 or 6)
+    W.At(view.save, view, view.right - 146, permissionsTop + 58 + rows * 39)
+    W.At(view.notice, view, 22, permissionsTop + 68 + rows * 39)
     W.At(view.divider, view, 22, footerY)
     view.divider:SetShown(Guild.me ~= nil)
     W.At(view.syncHint, view, 22, footerY + 13)
@@ -68,30 +88,28 @@ function Settings.Create(parent)
     view.right = parent:GetWidth() - 22
     local width = view.right - 22
     W.Caption(view, "Settings", 22, 18, 28, "heading", width, "display")
-    local themeCard = W.At(W.Panel(view, width, 58, "panel", "card"), view, 22, 71)
+    local themeCard = W.At(W.Panel(view, width, 104, "panel", "card"), view, 22, 71)
     W.Caption(themeCard, "Theme", 13, 19, 14, "text", nil, "semibold")
     local themes = {}
     for _, name in ipairs(TTR.Theme.Names) do themes[#themes + 1] = { name, name } end
     view.theme = W.At(W.Select(themeCard, 160, themes, TTR.Theme.CurrentName(), TTR.Theme.Select, 32), themeCard, width - 174, 13)
+    view.scheduledFirst = W.At(checkButton(themeCard, width - 26, "Show scheduled raids first on calendar tiles", function()
+        TTR.db.showScheduledRaidsFirst = TTR.db.showScheduledRaidsFirst == false
+        Settings.Refresh(view)
+    end), themeCard, 13, 57)
+    view.heatmap = W.At(TTR.HeatmapSettings.Create(view, width), view, 22, 189)
 
-    W.Caption(view, "Guild permissions", 22, 148, 17, "text", nil, "semibold")
-    view.permissions = W.Status(view, 22, 174, width)
+    W.Caption(view, "Guild permissions", 22, permissionsTop, 17, "text", nil, "semibold")
+    view.permissions = W.Status(view, 22, permissionsTop + 26, width)
     view.ranks = {}
     local slotWidth = math.floor((width - 22) / 3)
     for index = 1, 10 do
         local column, row = (index - 1) % 3, math.floor((index - 1) / 3)
-        local slot = W.At(W.Button(view, slotWidth, 34, "", function(self)
+        local slot = W.At(checkButton(view, slotWidth, "", function(self)
             if not self.rank then return end
             view.draft[self.rank] = not view.draft[self.rank] or nil
             Settings.Refresh(view)
-        end, false, "button", nil, false), view, 22 + column * (slotWidth + 11), 201 + row * 39)
-        slot.fill, slot.edge = "card", "line"
-        slot.label:ClearAllPoints()
-        slot.label:SetPoint("LEFT", slot, "LEFT", 34, 0)
-        slot.check = W.At(W.Panel(slot, 16, 16, "field", "check", "fieldEdge"), slot, 10, 9)
-        slot.check.nativeKind = "checkbox"
-        slot.tick = W.Icon(slot.check, "Check", 13, "accentText")
-        slot.tick:SetPoint("CENTER")
+        end), view, 22 + column * (slotWidth + 11), permissionsTop + 53 + row * 39)
         view.ranks[index] = slot
     end
     view.save = W.At(W.Button(view, 146, 32, "Save permissions", function()
@@ -100,10 +118,10 @@ function Settings.Create(parent)
             if view.draft[name.name] then selected[name.name] = true end
         end
         if TTR.Sync.SavePolicy(selected) then view.notice:SetText("Guild permissions saved.") end
-    end, true), view, view.right - 146, 335)
+    end, true), view, view.right - 146, permissionsTop + 187)
 
-    view.divider = W.Line(view, 22, 388, width, 1, "line")
-    view.syncHint = W.Status(view, 22, 401, width)
-    view.notice = W.Status(view, 22, 345, width - 162)
+    view.divider = W.Line(view, 22, permissionsTop + 240, width, 1, "line")
+    view.syncHint = W.Status(view, 22, permissionsTop + 253, width)
+    view.notice = W.Status(view, 22, permissionsTop + 197, width - 162)
     return view
 end

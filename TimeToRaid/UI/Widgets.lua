@@ -123,7 +123,7 @@ end
 function W.Tooltip(frame, title)
     frame:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(title)
+        GameTooltip:SetText(type(title) == "function" and title() or title)
         GameTooltip:Show()
     end)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -140,7 +140,7 @@ function W.IconButton(parent, width, height, icon, action, tooltip, style, tint)
     return button
 end
 
-function W.Choices(parent, options, width, height, gap, onChange)
+function W.Choices(parent, options, width, height, gap, onChange, allowClear)
     local group = CreateFrame("Frame", nil, parent)
     group:SetSize(#options * (width + gap) - gap, height)
     group.buttons = {}
@@ -166,8 +166,10 @@ function W.Choices(parent, options, width, height, gap, onChange)
     for index, option in ipairs(options) do
         local value = option[1]
         local button = W.Button(group, width, height, option[2] or "", function()
-            group:SetValue(value)
-            if onChange then onChange(value) end
+            local nextValue = value
+            if allowClear and group.value == value then nextValue = nil end
+            group:SetValue(nextValue)
+            if onChange then onChange(nextValue) end
         end, false, "pill")
         button.radiusOverride = math.floor(math.min(width, height) / 2)
         W.At(button, group, (index - 1) * (width + gap), 0)
@@ -185,6 +187,7 @@ function W.Choices(parent, options, width, height, gap, onChange)
     return group
 end
 
+local availabilityChoiceSize, availabilityChoiceGap = 30, 7
 local likelihoodOptions = {}
 for level = 0, 4 do
     likelihoodOptions[#likelihoodOptions + 1] = {
@@ -192,15 +195,15 @@ for level = 0, 4 do
     }
 end
 
-function W.LikelihoodChoices(parent, onChange)
-    return W.Choices(parent, likelihoodOptions, 36, 27, 9, onChange)
+function W.LikelihoodChoices(parent, onChange, allowClear)
+    return W.Choices(parent, likelihoodOptions, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange, allowClear)
 end
 
 local availabilityDurations = { { 60, "1", tooltip = "1 hour" }, { 120, "2", tooltip = "2 hours" }, { 180, "3", tooltip = "3 hours" },
     { 240, "4", tooltip = "4 hours" }, { 0, icon = "Infinity", tooltip = "No time limit" } }
 
 function W.AvailabilityDurationChoices(parent, onChange)
-    return W.Choices(parent, availabilityDurations, 41, 27, 8, onChange)
+    return W.Choices(parent, availabilityDurations, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange)
 end
 
 function W.InstanceArt(parent, inset, leftShade, rightShade)
@@ -265,7 +268,7 @@ function W.CloseMenu()
     if W.openMenu then W.openMenu:Hide(); W.openMenu = nil end
 end
 
-function W.Select(parent, width, options, value, onChange, height, decorated)
+function W.Select(parent, width, options, value, onChange, height, decorated, tooltip)
     local button = W.Button(parent, width, height or 27, "", nil, false, "field")
     button.fill, button.edge = "field", "fieldEdge"
     button.label:ClearAllPoints()
@@ -276,6 +279,10 @@ function W.Select(parent, width, options, value, onChange, height, decorated)
     button.arrow = arrow
     W.At(arrow, button, width - 16, y - 4)
     button.options, button.value, button.onChange = options, value, onChange
+    if tooltip then
+        button.tooltipText = tooltip
+        W.Tooltip(button, tooltip)
+    end
     if not decorated then button.nativeKind = "dropdown" end
     function button:SetValue(nextValue)
         self.value = nextValue

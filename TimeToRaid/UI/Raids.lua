@@ -234,7 +234,7 @@ function Raids.Refresh(view)
     view.status:SetText(problem or "")
 
     local result = instant and not skippedHour and data and TTR.Planner.Day(math.floor(instant / 1440), view.duration.value,
-        Guild.members, data.profiles, TTR.Now(), instant % 1440)
+        Guild.raidMembers, data.profiles, TTR.Now(), instant % 1440)
     view.time:SetText(skippedHour and "Choose another start time." or
         instant and Date.StartAndDuration(shown, view.duration.value) or "Choose a date.")
     view.count:SetText(result and tostring(result.count) or "—")

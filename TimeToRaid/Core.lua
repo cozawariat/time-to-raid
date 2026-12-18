@@ -4,7 +4,6 @@ TTR.Durations = { 60, 120, 180, 240 }
 TTR.Roles = { "DAMAGER", "TANK", "HEALER" }
 TTR.RoleNames = { DAMAGER = "DPS", TANK = "Tank", HEALER = "Healer" }
 TTR.Likelihoods = { [0] = "None", "Low", "Medium", "High", "Certain" }
-TTR.Weights = { [0] = 0, 1, 2, 3, 4 }
 TTR.Prefix = "TimeToRaid"
 TTR.FutureDays = 366
 TTR.HistoryDays = 30

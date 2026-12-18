@@ -71,14 +71,14 @@ local function showTooltip(owner, title, caption, items, empty)
 end
 
 function Attendees.ShowDayTooltip(owner, day, duration, result, profiles, roster, zone)
-    local items = collect(roster or TTR.Guild.members, profiles, day, duration, result.start, nil, zone)
+    local items = collect(roster or TTR.Guild.raidMembers, profiles, day, duration, result.start, nil, zone)
     local caption = "Potential attendees"
     if result.clock then caption = caption .. " · " .. Date.StartAndDuration(result.clock, duration) end
     showTooltip(owner, Date.Label(day), caption, items, "Nobody available for this slot.")
 end
 
 function Attendees.ShowEventTooltip(owner, raid, replies, profiles)
-    local items = collect(TTR.Guild.members, profiles, raid.day, raid.duration, raid.start, replies)
+    local items = collect(TTR.Guild.raidMembers, profiles, raid.day, raid.duration, raid.start, replies)
     local status = raid.status == "scheduled" and "Scheduled" or "Proposed"
     local caption = string.format("%s · %dh · %d going", status, raid.duration / 60, #items)
     showTooltip(owner, TTR.Events.Label(raid), caption, items, "Nobody has signed up.")
@@ -211,7 +211,7 @@ function Attendees.Create(parent, width, height, emptyCaption, removeAttendee)
     end
     function list:Update(day, duration, start, profiles, replies, raidID, canRemove, roster, zone)
         self.raidID, self.canRemove = raidID, canRemove
-        self.items = collect(roster or TTR.Guild.members, profiles, day, duration, start, replies, zone)
+        self.items = collect(roster or TTR.Guild.raidMembers, profiles, day, duration, start, replies, zone)
         local key = raidID or table.concat({ day, start or "", duration }, "/")
         if self.key ~= key then self.key, self.offset = key, 1 end
         showRows(self)

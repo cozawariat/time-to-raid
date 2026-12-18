@@ -3,6 +3,7 @@ local NativeSkin = {}
 TTR.NativeSkin = NativeSkin
 local Theme = TTR.Theme
 local tabTopInset = 4
+local selectedLabelInset, unselectedLabelInset = 7, 9
 
 local function template(owner, kind, name)
     local ok, frame = pcall(CreateFrame, kind, nil, owner, name)
@@ -92,7 +93,8 @@ local function input(owner)
 end
 
 local function button(owner)
-    local name = owner.skinStyle == "quiet" and "UIMenuButtonStretchTemplate" or "UIPanelButtonTemplate"
+    local quiet = owner.skinStyle == "quiet" and owner.nativeKind ~= "panelButton"
+    local name = quiet and "UIMenuButtonStretchTemplate" or "UIPanelButtonTemplate"
     local result = template(owner, "Button", name)
     if result then result:EnableMouse(false) end
     return result
@@ -128,6 +130,7 @@ local function dropdown(owner)
             end, option[1])
         end
     end)
+    if owner.tooltipText then TTR.W.Tooltip(result, owner.tooltipText) end
     return result
 end
 
@@ -140,7 +143,8 @@ local function checkbox(owner)
     if result then result:Hide() end
 end
 
-local builders = { window = NativeSkin.Chrome, panel = panel, input = input, button = button, tab = tab, dropdown = dropdown, checkbox = checkbox }
+local builders = { window = NativeSkin.Chrome, panel = panel, input = input, button = button, panelButton = button,
+    tab = tab, dropdown = dropdown, checkbox = checkbox }
 
 local function highlight(visual, owner)
     if owner:IsEnabled() and owner.hover then visual:LockHighlight()
@@ -180,20 +184,21 @@ function NativeSkin.Paint(owner)
     local visual = owner.nativeVisual
     if not visual then return false end
     visual:Show()
-    if kind == "button" then
+    if kind == "button" or kind == "panelButton" then
         buttonState(visual, owner)
     elseif kind == "tab" then
         local height = owner:GetHeight() - tabTopInset
         if not owner.nativePainted or visual.MiddleActive:GetHeight() ~= height then
             -- Fit both Blizzard tab states when switching between layouts.
             for _, piece in ipairs(visual.TabTextures) do piece:SetHeight(height) end
-            owner.label:ClearAllPoints()
-            -- The font's visible glyphs sit above its anchor center.
-            owner.label:SetPoint("CENTER", visual, "BOTTOM", 2, height / 2 - 3)
         end
         if owner.active then PanelTemplates_SelectTab(visual)
         elseif owner:IsEnabled() then PanelTemplates_DeselectTab(visual)
         else PanelTemplates_SetDisabledTabState(visual) end
+        -- The selected atlas has a taller visible face.
+        local labelInset = owner.active and selectedLabelInset or unselectedLabelInset
+        owner.label:ClearAllPoints()
+        owner.label:SetPoint("CENTER", visual, "BOTTOM", 2, height / 2 - labelInset)
         highlight(visual, owner)
     elseif kind == "dropdown" then
         owner.label:Hide()

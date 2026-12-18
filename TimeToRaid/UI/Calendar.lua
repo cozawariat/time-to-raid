@@ -1,8 +1,8 @@
-local _, TTR = ...
+local addonName, TTR = ...
 local W, Date, Planner, Guild = TTR.W, TTR.Date, TTR.Planner, TTR.Guild
 local Instances, DayCell, Sidebar = TTR.Instances, TTR.CalendarDay, TTR.CalendarSidebar
 local Filters, RosterFilters = TTR.CalendarFilters, TTR.RosterFilters
-local Zone = TTR.TimeZone
+local Zone, Daily = TTR.TimeZone, TTR.DailyAvailability
 local Calendar = {}
 TTR.Calendar = Calendar
 local sidebarWidth, cellHeight, cellStride = 510, 74, 78
@@ -54,7 +54,7 @@ local function groupEvents(data, zone)
             local replies = data.replies[raid.id] or {}
             local yes, no = 0, 0
             for member, reply in pairs(replies) do
-                if Guild.members[member] then
+                if Guild.raidMembers[member] then
                     if reply.answer == "yes" then yes = yes + 1
                     elseif reply.answer == "no" then no = no + 1 end
                 end
@@ -77,8 +77,8 @@ local function showDayTooltip(view, cell)
     local data = TTR.guildData
     local profiles = data and data.profiles or {}
     local duration = view.duration.value
-    local roster = view.filteredRoster or Guild.members
-    local result = Planner.Day(cell.day, duration, roster, profiles, now, nil, view.zone)
+    local roster = view.filteredRoster or Guild.raidMembers
+    local result = Planner.Day(cell.day, duration, roster, profiles, now, nil, view.zone, view.filters.state.priority)
     TTR.Attendees.ShowDayTooltip(cell, cell.day, duration, result, profiles, roster, view.zone)
 end
 
@@ -91,12 +91,14 @@ local function updateSidebar(view, result, list, summaries, now, profiles, roste
         view.best, view.bestInstant = result.clock, result.instant
         Sidebar.Forecast(view, result, canSchedule, profiles, now, roster)
     end
-    local upcoming = Instances.FirstUpcoming(list, now)
-    local index = 1
-    for position, raid in ipairs(list) do
-        if view.selectedRaid and raid.id == view.selectedRaid or not view.selectedRaid and raid == upcoming then
-            index = position
-            break
+    local _, upcomingIndex = Instances.FirstUpcoming(list, now)
+    local index = upcomingIndex or 1
+    if view.selectedRaid then
+        for position, raid in ipairs(list) do
+            if raid.id == view.selectedRaid then
+                index = position
+                break
+            end
         end
     end
     view.currentList, view.currentIndex = list, index
@@ -104,7 +106,7 @@ local function updateSidebar(view, result, list, summaries, now, profiles, roste
     view.selectedRaid = raid and raid.id
     markSelectedEventSeen(view, now)
     local rosterCount = 0
-    for _ in pairs(Guild.members) do rosterCount = rosterCount + 1 end
+    for _ in pairs(Guild.raidMembers) do rosterCount = rosterCount + 1 end
     Sidebar.Proposal(view, raid and summaries[raid.id], index, #list, canSchedule, profiles, rosterCount)
 end
 
@@ -132,13 +134,21 @@ function Calendar.Refresh(view)
 
     local profiles = TTR.guildData and TTR.guildData.profiles or {}
     Filters.Refresh(view.filters)
-    local roster = RosterFilters.Apply(view.filters.state, Guild.members, profiles)
+    local roster = RosterFilters.Apply(view.filters.state, Guild.raidMembers, profiles)
     view.filteredRoster = roster
     local byDay, summaries = groupEvents(TTR.guildData, view.zone)
     local duration = view.duration.value
+    local prioritizeRoles = view.filters.state.priority
+    local ownProfile = TTR.character.profile
+    local function forecast(day)
+        if day == view.day and day >= today then
+            return Planner.DaySlots(day, duration, roster, profiles, now, zone, prioritizeRoles)
+        end
+        return Planner.Day(day, duration, roster, profiles, now, nil, zone, prioritizeRoles)
+    end
     local results, peak = {}, 0
     for day = monthFirst, monthLast do
-        local result = Planner.Day(day, duration, roster, profiles, now, nil, view.zone)
+        local result = forecast(day)
         results[day] = result
         peak = math.max(peak, result.score)
     end
@@ -149,10 +159,13 @@ function Calendar.Refresh(view)
         local band = strength >= 0.95 and "heat4" or strength >= 0.76 and "heat3" or
             strength >= 0.60 and "heat2" or "heat1"
         cell:SetShown(index <= weeks * 7)
-        DayCell.Update(cell, day, result, events, summaries, band, view.day == day, today)
+        DayCell.Update(cell, day, result, events, summaries, band, view.day == day, today,
+            Daily.HasOverride(ownProfile, day), now)
     end
     local result = results[view.day]
-    if not result and view.day >= today then result = Planner.Day(view.day, duration, roster, profiles, now, nil, view.zone) end
+    if not result and view.day >= today then
+        result = forecast(view.day)
+    end
     updateSidebar(view, result, byDay[view.day] or {}, summaries, now, profiles, roster)
     TTR.GuildMemberPicker.Refresh()
 end
@@ -187,6 +200,8 @@ local function makeLegend(view, gridLeft, gridRight)
     append(W.Text(legend, "Proposed", 11, "muted"), 6)
     append(W.Dot(legend, 0, 0, 7, "scheduled"), 17)
     append(W.Text(legend, "Scheduled", 11, "muted"), 6)
+    append(W.Panel(legend, 11, 11, "outside", "swatch", "availabilityOverride"), 17)
+    append(W.Text(legend, "Overridden availability", 11, "muted"), 6)
 
     function legend:Layout(y)
         local width = 0
@@ -210,9 +225,7 @@ function Calendar.Create(parent)
     setMonth(view, view.day)
     view.monthText = W.Caption(view, "", gridLeft, 19, 30, "heading", nil, "display")
     view.filters = Filters.Create(view, gridLeft, 75, gridRight - gridLeft, function() Calendar.Refresh(view) end)
-    local lastRole = view.filters.roleButtons[TTR.Roles[#TTR.Roles]]
-    view.duration = W.Select(view.filters, 64, W.DurationOptions, 180, function() Calendar.Refresh(view) end, 23)
-    view.duration:SetPoint("TOPLEFT", lastRole, "TOPRIGHT", 11, 0)
+    view.duration = view.filters.duration
     view.prev = W.At(W.IconButton(view, 27, 38, "Left", function() stepMonth(view, -1) end, "Previous month"),
         view, gridRight - 61, 17)
     view.next = W.At(W.IconButton(view, 27, 38, "Right", function() stepMonth(view, 1) end, "Next month"),
@@ -242,7 +255,13 @@ function Calendar.Create(parent)
             view, gridLeft + column * (cellWidth + cellGap), gridTop + row * cellStride)
     end
     makeLegend(view, gridLeft, gridRight)
+    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
+    if version and version ~= "" then
+        local label = W.Text(view, "v" .. version, 10, "muted")
+        label:SetPoint("BOTTOMRIGHT", view, "BOTTOMLEFT", gridRight, 10)
+    end
     Sidebar.Create(view, sidebarWidth, parent:GetHeight(), function(offset)
+        if not view.currentList or #view.currentList < 2 then return end
         W.CloseMenu()
         local index = (view.currentIndex - 1 + offset) % #view.currentList + 1
         view.selectedRaid = view.currentList[index].id
