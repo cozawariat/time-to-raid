@@ -3,9 +3,25 @@ local W = TTR.W
 local Window = {}
 TTR.Window = Window
 local width, height, headerHeight = 1196, 728, 74
+Window.MinimumScalePercent, Window.MaximumScalePercent = 60, 100
 
-local function refreshScale(frame)
-    local scale = math.min(1, (UIParent:GetWidth() - 24) / width, (UIParent:GetHeight() - 24) / height)
+function Window.ScalePreference()
+    if TTR.db.manualWindowScale == true then
+        local percent = TTR.Int(TTR.db.windowScalePercent, Window.MinimumScalePercent, Window.MaximumScalePercent) or 70
+        return true, percent
+    end
+    if GetPhysicalScreenSize then
+        local _, screenHeight = GetPhysicalScreenSize()
+        if screenHeight == 1080 then return false, 70 end
+    end
+    return false, Window.MaximumScalePercent
+end
+
+function Window.RefreshScale()
+    local frame = Window.frame
+    if not frame then return end
+    local _, percent = Window.ScalePreference()
+    local scale = math.min(percent / 100, (UIParent:GetWidth() - 24) / width, (UIParent:GetHeight() - 24) / height)
     if scale > 0 then frame:SetScale(scale) end
     TTR.NativeSkin.LayoutPortrait(frame.nativeChrome)
 end
@@ -129,8 +145,11 @@ local function build()
     end)
     frame:RegisterEvent("DISPLAY_SIZE_CHANGED")
     frame:RegisterEvent("UI_SCALE_CHANGED")
-    frame:SetScript("OnEvent", refreshScale)
-    refreshScale(frame)
+    frame:SetScript("OnEvent", function()
+        Window.RefreshScale()
+        if Window.active == "settings" then Window.RequestRefresh() end
+    end)
+    Window.RefreshScale()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "TimeToRaidWindow" end
     frame:Hide()
 end

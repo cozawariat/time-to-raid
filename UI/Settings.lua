@@ -2,7 +2,7 @@ local _, TTR = ...
 local W, Guild = TTR.W, TTR.Guild
 local Settings = {}
 TTR.Settings = Settings
-local permissionsTop = 320
+local permissionsTop = 360
 
 local function rankList()
     local names, seen = {}, {}
@@ -42,6 +42,61 @@ local function setChecked(button, checked)
     button.tick:SetShown(checked and not check.nativePainted)
 end
 
+local function refreshScaleControls(view)
+    local manual, value = TTR.Window.ScalePreference()
+    setChecked(view.manualScale, manual)
+    view.scaleSlider:SetEnabled(manual)
+    view.scaleSlider:SetValue(value)
+    view.scaleSlider.thumb:SetAlpha(manual and 1 or 0.45)
+    view.scaleValue:SetText(value .. "%")
+    W.Color(view.scaleValue, manual and "text" or "muted")
+end
+
+local function createScaleControls(view, parent)
+    local window = TTR.Window
+    local minimum, maximum = window.MinimumScalePercent, window.MaximumScalePercent
+    view.manualScale = W.At(checkButton(parent, 235, "Manual window scaling", function()
+        TTR.db.manualWindowScale = TTR.db.manualWindowScale ~= true
+        refreshScaleControls(view)
+        window.RefreshScale()
+    end), parent, 13, 96)
+
+    local slider = W.At(CreateFrame("Slider", nil, parent), parent, 274, 96)
+    view.scaleSlider = slider
+    slider:SetSize(240, 24)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetMinMaxValues(minimum, maximum)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    slider:EnableMouse(true)
+    W.Line(slider, 7, 10, 226, 4, "fieldEdge", "BACKGROUND")
+    slider.thumb = W.Dot(slider, 0, 0, 14, "accent")
+    slider.thumb:ClearAllPoints()
+    slider:SetThumbTexture(slider.thumb)
+
+    W.Caption(slider, minimum .. "%", 0, 24, 10, "muted")
+    W.Text(slider, maximum .. "%", 10, "muted"):SetPoint("TOPRIGHT", slider, "BOTTOMRIGHT")
+    view.scaleValue = W.Text(parent, "", 13, "text", nil, "semibold")
+    view.scaleValue:SetPoint("LEFT", slider, "RIGHT", 16, 0)
+    slider:SetScript("OnValueChanged", function(self, value, userInput)
+        if not userInput or not self:IsEnabled() then return end
+        local percent = math.floor(value + 0.5)
+        TTR.db.windowScalePercent = percent
+        view.scaleValue:SetText(percent .. "%")
+        -- Wait for the drag to finish so the slider stays under the cursor.
+        self.scalePending = self:IsDraggingThumb()
+        if not self.scalePending then window.RefreshScale() end
+    end)
+    local function finishScaleChange(self)
+        if not self.scalePending then return end
+        self.scalePending = nil
+        window.RefreshScale()
+    end
+    slider:SetScript("OnMouseUp", finishScaleChange)
+    slider:SetScript("OnHide", finishScaleChange)
+    refreshScaleControls(view)
+end
+
 function Settings.Refresh(view)
     local master = Guild.me and Guild.me.order == 0
     local policy = TTR.guildData and TTR.guildData.policy
@@ -53,6 +108,7 @@ function Settings.Refresh(view)
     end
     view.theme:SetValue(TTR.Theme.CurrentName())
     setChecked(view.scheduledFirst, TTR.db.showScheduledRaidsFirst ~= false)
+    refreshScaleControls(view)
 
     local ranks = rankList()
     for index, slot in ipairs(view.ranks) do
@@ -88,7 +144,7 @@ function Settings.Create(parent)
     view.right = parent:GetWidth() - 22
     local width = view.right - 22
     W.Caption(view, "Settings", 22, 18, 28, "heading", width, "display")
-    local themeCard = W.At(W.Panel(view, width, 104, "panel", "card"), view, 22, 71)
+    local themeCard = W.At(W.Panel(view, width, 144, "panel", "card"), view, 22, 71)
     W.Caption(themeCard, "Theme", 13, 19, 14, "text", nil, "semibold")
     local themes = {}
     for _, name in ipairs(TTR.Theme.Names) do themes[#themes + 1] = { name, name } end
@@ -97,7 +153,8 @@ function Settings.Create(parent)
         TTR.db.showScheduledRaidsFirst = TTR.db.showScheduledRaidsFirst == false
         Settings.Refresh(view)
     end), themeCard, 13, 57)
-    view.heatmap = W.At(TTR.HeatmapSettings.Create(view, width), view, 22, 189)
+    createScaleControls(view, themeCard)
+    view.heatmap = W.At(TTR.HeatmapSettings.Create(view, width), view, 22, 229)
 
     W.Caption(view, "Guild permissions", 22, permissionsTop, 17, "text", nil, "semibold")
     view.permissions = W.Status(view, 22, permissionsTop + 26, width)

@@ -706,5 +706,6 @@ dofile("tests/calendar_event_carousel.lua")
 dofile("tests/calendar_slots.lua")
 dofile("tests/calendar_guild_notice.lua")
 dofile("tests/raid_level_requirement.lua")
+dofile("tests/window_scale.lua")
 
 print("PASS: calendar publishing and raid overlay, raids and roles, guild sync and roster, native tabs, priority forecasts, overrides, and both carousels.")

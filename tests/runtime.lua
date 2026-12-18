@@ -9,7 +9,7 @@ for name in string.gmatch([[
     ClearAllPoints SetPoint SetAllPoints SetBackdrop SetBackdropColor SetBackdropBorderColor SetJustifyH SetJustifyV
     SetTextColor SetFontObject SetTextInsets SetAutoFocus SetMaxLetters ClearFocus SetFocus SetMaxLines SetWordWrap
     EnableMouse EnableMouseWheel SetClampedToScreen SetMovable RegisterForDrag StartMoving StopMovingOrSizing SetFrameStrata
-    SetScale SetAlpha SetColorTexture SetOwner AddLine SetVertexColor SetTexCoord SetRotation HighlightText LockHighlight UnlockHighlight
+    SetAlpha SetColorTexture SetOwner AddLine SetVertexColor SetTexCoord SetRotation HighlightText LockHighlight UnlockHighlight
 ]], "%S+") do methods[name] = function() end end
 
 function methods:SetPoint(...)
@@ -22,6 +22,23 @@ function methods:SetTexture(value) self.texture = value end
 function methods:SetAtlas(value) self.atlas = value end
 function methods:GetWidth() return self.width or 0 end
 function methods:GetHeight() return self.height end
+function methods:SetScale(value) self.scale = value end
+function methods:GetEffectiveScale()
+    return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1)
+end
+function methods:SetOrientation(value) self.orientation = value end
+function methods:SetThumbTexture(texture) self.thumbTexture = texture end
+function methods:SetMinMaxValues(minimum, maximum) self.minimum, self.maximum = minimum, maximum end
+function methods:SetValueStep(value) self.valueStep = value end
+function methods:SetObeyStepOnDrag(value) self.obeyStepOnDrag = value end
+function methods:IsDraggingThumb() return self.draggingThumb == true end
+function methods:SetValue(value, userInput)
+    local nextValue = math.max(self.minimum, math.min(value, self.maximum))
+    if nextValue == self.value then return end
+    self.value = nextValue
+    local handler = self.scripts.OnValueChanged
+    if handler then handler(self, nextValue, userInput == true) end
+end
 function methods:GetCenter() return self.x or 610, self.y or 450 end
 function methods:SetFrameLevel(value) self.level = value end
 function methods:GetFrameLevel() return self.level or 1 end
