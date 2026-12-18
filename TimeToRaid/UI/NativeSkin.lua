@@ -1,0 +1,209 @@
+local _, TTR = ...
+local NativeSkin = {}
+TTR.NativeSkin = NativeSkin
+local Theme = TTR.Theme
+local tabTopInset = 4
+
+local function template(owner, kind, name)
+    local ok, frame = pcall(CreateFrame, kind, nil, owner, name)
+    if not ok then return end
+    frame:SetAllPoints(owner)
+    frame:SetFrameLevel(math.max(0, owner:GetFrameLevel() - 1))
+    return frame
+end
+
+function NativeSkin.LayoutPortrait(chrome)
+    if not chrome or not chrome.SetPortraitTextureSizeAndOffset then return end
+    -- Match the portrait opening in the standard and high-density frame art.
+    local highDensity = UIParent:GetEffectiveScale() > 1
+    chrome:SetPortraitTextureSizeAndOffset(highDensity and 74 or 56, -3, highDensity and 4 or 7)
+end
+
+function NativeSkin.Chrome(owner)
+    if owner.nativeChrome ~= nil then return owner.nativeChrome or nil end
+    local chrome = template(owner, "Frame", "ButtonFrameTemplate")
+    if not (chrome and chrome.SetTitle and chrome.CloseButton) then
+        if chrome then chrome:Hide() end
+        owner.nativeChrome = false
+        return
+    end
+
+    chrome:EnableMouse(false)
+    chrome:SetFrameLevel(owner:GetFrameLevel())
+    chrome:SetTitle("Time to Raid")
+    local titleContainer = chrome.TitleContainer
+    local title = titleContainer and titleContainer.TitleText or chrome.TitleText
+    if title then
+        local font, _, flags = title:GetFont()
+        if font then title:SetFont(font, 18, flags or "") end
+        if titleContainer then
+            title:ClearAllPoints()
+            title:SetSize(280, 24)
+            title:SetPoint("CENTER", titleContainer, "CENTER")
+            title:SetJustifyH("CENTER")
+            title:SetJustifyV("MIDDLE")
+        end
+    end
+    if chrome.Bg then chrome.Bg:SetVertexColor(0.68, 0.62, 0.55) end
+    if chrome.SetPortraitToAsset then
+        local container = chrome.PortraitContainer
+        if container and container.CircleMask then
+            local portrait = container.portrait
+            portrait:SetColorTexture(0, 0, 0, 1)
+            local logo = container:CreateTexture(nil, "OVERLAY", nil, 1)
+            logo:SetPoint("TOPLEFT", portrait, "TOPLEFT", 9, -9)
+            logo:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", -9, 9)
+            logo:SetTexture(Theme.Media .. "BrandMark.tga")
+            logo:AddMaskTexture(container.CircleMask)
+        else
+            chrome:SetPortraitToAsset(Theme.Media .. "BrandMark.tga")
+        end
+        NativeSkin.LayoutPortrait(chrome)
+    end
+    if chrome.Inset and chrome.Inset.Bg then chrome.Inset.Bg:SetVertexColor(0.62, 0.55, 0.48) end
+    chrome.CloseButton:SetScript("OnClick", function() owner:Hide() end)
+    owner.nativeChrome = chrome
+    return chrome
+end
+
+local function panel(owner)
+    local result = template(owner, "Frame", "InsetFrameTemplate")
+    if result then
+        result:EnableMouse(false)
+        if result.Bg then result.Bg:SetVertexColor(0.66, 0.60, 0.51) end
+    end
+    return result
+end
+
+local function input(owner)
+    local result = template(owner, "EditBox", "InputBoxTemplate")
+    if result then
+        result:SetAutoFocus(false)
+        result:EnableMouse(false)
+        if owner.beveled then
+            local glow = owner:CreateTexture(nil, "HIGHLIGHT")
+            glow:SetAllPoints(owner)
+            glow:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+            glow:SetAlpha(0.4)
+            result.inputHighlight = glow
+        end
+    end
+    return result
+end
+
+local function button(owner)
+    local name = owner.skinStyle == "quiet" and "UIMenuButtonStretchTemplate" or "UIPanelButtonTemplate"
+    local result = template(owner, "Button", name)
+    if result then result:EnableMouse(false) end
+    return result
+end
+
+local function tab(owner)
+    if not (PanelTemplates_SelectTab and PanelTemplates_DeselectTab and PanelTemplates_SetDisabledTabState) then return end
+    local result = template(owner, "Button", "PanelTopTabButtonTemplate")
+    if result then
+        result:ClearAllPoints()
+        result:SetPoint("TOPLEFT", owner, "TOPLEFT", 3, 0)
+        result:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -7, 0)
+        result:EnableMouse(false)
+        for _, piece in ipairs({ result.Middle, result.MiddleActive, result.MiddleHighlight }) do
+            piece:SetHorizTile(false)
+        end
+    end
+    return result
+end
+
+local function dropdown(owner)
+    local result = template(owner, "DropdownButton", "WowStyle1DropdownTemplate")
+    if not (result and result.SetupMenu and result.OverrideText) then
+        if result then result:Hide() end
+        return
+    end
+    result:SetFrameLevel(owner:GetFrameLevel() + 1)
+    result:SetupMenu(function(_, menu)
+        for _, option in ipairs(owner.options) do
+            menu:CreateRadio(option[2], function(value) return owner.value == value end, function(value)
+                owner:SetValue(value)
+                if owner.onChange then owner.onChange(value) end
+            end, option[1])
+        end
+    end)
+    return result
+end
+
+local function checkbox(owner)
+    local result = template(owner, "CheckButton", "UICheckButtonTemplate")
+    if result and result.SetChecked then
+        result:EnableMouse(false)
+        return result
+    end
+    if result then result:Hide() end
+end
+
+local builders = { window = NativeSkin.Chrome, panel = panel, input = input, button = button, tab = tab, dropdown = dropdown, checkbox = checkbox }
+
+local function highlight(visual, owner)
+    if owner:IsEnabled() and owner.hover then visual:LockHighlight()
+    else visual:UnlockHighlight() end
+end
+
+local function buttonState(visual, owner)
+    local enabled = owner:IsEnabled()
+    visual:SetEnabled(enabled)
+    local pressed = enabled and owner.pressed == true
+    local script = visual:GetScript(pressed and "OnMouseDown" or "OnMouseUp")
+    if script then script(visual, "LeftButton") end
+    highlight(visual, owner)
+end
+
+function NativeSkin.Paint(owner)
+    local kind = owner.nativeKind
+    if not Theme.Palette().native then
+        if owner.nativeVisual then
+            owner.nativeVisual:Hide()
+            if kind == "tab" and owner.nativePainted then
+                owner.label:ClearAllPoints()
+                owner.label:SetPoint("CENTER", owner)
+            elseif kind == "dropdown" then
+                owner.label:Show()
+                owner.arrow:Show()
+            elseif owner.nativeVisual.inputHighlight then
+                owner.nativeVisual.inputHighlight:Hide()
+            end
+        end
+        return false
+    end
+    if kind == "header" then return owner.nativeFrameless == true end
+    if not kind then return false end
+    if kind == "tab" and not owner.label then return false end
+    if owner.nativeVisual == nil then owner.nativeVisual = builders[kind](owner) or false end
+    local visual = owner.nativeVisual
+    if not visual then return false end
+    visual:Show()
+    if kind == "button" then
+        buttonState(visual, owner)
+    elseif kind == "tab" then
+        local height = owner:GetHeight() - tabTopInset
+        if not owner.nativePainted or visual.MiddleActive:GetHeight() ~= height then
+            -- Fit both Blizzard tab states when switching between layouts.
+            for _, piece in ipairs(visual.TabTextures) do piece:SetHeight(height) end
+            owner.label:ClearAllPoints()
+            -- The font's visible glyphs sit above its anchor center.
+            owner.label:SetPoint("CENTER", visual, "BOTTOM", 2, height / 2 - 3)
+        end
+        if owner.active then PanelTemplates_SelectTab(visual)
+        elseif owner:IsEnabled() then PanelTemplates_DeselectTab(visual)
+        else PanelTemplates_SetDisabledTabState(visual) end
+        highlight(visual, owner)
+    elseif kind == "dropdown" then
+        owner.label:Hide()
+        owner.arrow:Hide()
+        visual:SetEnabled(owner:IsEnabled())
+        visual:OverrideText(owner.label:GetText())
+    elseif kind == "checkbox" then
+        visual:SetChecked(owner.checked == true)
+    elseif visual.inputHighlight then
+        visual.inputHighlight:SetShown(owner:IsEnabled())
+    end
+    return true
+end
