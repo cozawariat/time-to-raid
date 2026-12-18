@@ -1,8 +1,6 @@
-package-as: time-to-raid
-
-move-folders:
-    time-to-raid/TimeToRaid: TimeToRaid
+package-as: TimeToRaid
 
 ignore:
     - README.md
+    - docs
     - tests

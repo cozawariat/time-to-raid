@@ -151,7 +151,7 @@ function Runtime.Client(member, saved)
 
     local entries = {}
     if io.open then
-        local toc = assert(io.open("TimeToRaid/TimeToRaid.toc", "r"))
+        local toc = assert(io.open("TimeToRaid.toc", "r"))
         for entry in toc:lines() do
             if entry:match("%.lua%s*$") then entries[#entries + 1] = entry:match("^%s*(.-)%s*$") end
         end
@@ -159,8 +159,7 @@ function Runtime.Client(member, saved)
     else
         entries = arg
     end
-    for _, entry in ipairs(entries) do
-        local file = "TimeToRaid/" .. entry
+    for _, file in ipairs(entries) do
         local chunk
         if setfenv then
             chunk = assert(loadfile(file))
