@@ -586,7 +586,7 @@ end
 local cachedClient = R.Client(cacheMember).namespace
 R.Advance(2)
 R.Advance(4)
-assert(cachedClient.guildData.raids[leaderRaid.id].peerCache, "A regular online member should relay a known proposal")
+assert(not cachedClient.guildData.raids[leaderRaid.id], "A regular online member cannot relay a proposal")
 assert(cachedClient.guildData.profiles[master.id].peerCache, "Catch up on an offline member's profile via the cache")
 assert(cachedClient.guildData.profiles[master.id].role == "TANK")
 assert(cachedClient.PlayerRoles.Selection(cachedClient.guildData.profiles[master.id]).HEALER,
@@ -599,7 +599,7 @@ master.online = true
 assert(leader.Sync.Schedule(leaderRaid.id))
 R.Advance()
 assert(cachedClient.guildData.raids[leaderRaid.id].status == "scheduled")
-assert(not cachedClient.guildData.raids[leaderRaid.id].peerCache, "A live record replaces the peer copy")
+assert(not cachedClient.guildData.raids[leaderRaid.id].peerCache, "The organizer provides the confirmed event")
 
 assert(leader.Sync.AddAttendee(leaderRaid.id, late.id))
 R.Advance()
@@ -704,6 +704,7 @@ dofile("tests/native_tabs.lua")
 dofile("tests/calendar_priority.lua")
 dofile("tests/calendar_event_carousel.lua")
 dofile("tests/calendar_slots.lua")
+dofile("tests/calendar_guild_notice.lua")
 dofile("tests/raid_level_requirement.lua")
 
 print("PASS: calendar publishing and raid overlay, raids and roles, guild sync and roster, native tabs, priority forecasts, overrides, and both carousels.")

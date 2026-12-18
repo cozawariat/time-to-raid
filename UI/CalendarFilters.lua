@@ -175,6 +175,9 @@ function Filters.Create(parent, x, y, width, onChange)
         group.onChange()
     end, false, "quiet", 11, false)
     group.clear:SetPoint("TOPRIGHT", group, "TOPRIGHT")
+    group:SetScript("OnHide", function()
+        if W.openMenu and (W.openMenu == group.picker or W.openMenu == group.duration.menu) then W.CloseMenu() end
+    end)
     return group
 end
 

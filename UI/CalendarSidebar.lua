@@ -253,14 +253,12 @@ function Sidebar.Proposal(view, event, index, total, canSchedule, profiles, rost
     elseif own and own.answer == "no" then response = "You declined"
     elseif own and own.answer == "removed" then response = "Removed by an organizer" end
     local nativeStatus = TTR.CalendarPublisher.messages[raid.id]
-    local syncMessage, candidates = nil, TTR.guildData.syncCandidates or {}
+    local syncMessage
     if raid.needsApproval then syncMessage = "The event time changed during scheduling. Schedule it again."
     elseif raid.syncConflict then syncMessage = "Concurrent edits resolved. Review the event time."
-    elseif candidates[TTR.SyncVersion.Key("R", raid.id)] then
-        syncMessage = "A newer guild copy is awaiting confirmation."
     end
     local actionStatus = TTR.EventActions.messages[raid.id]
-    box.response:SetText(actionStatus or syncMessage or nativeStatus or (raid.peerCache and response .. " · Guild cache" or response))
+    box.response:SetText(actionStatus or syncMessage or nativeStatus or response)
     box.manage:SetShown(canManage and true or false)
     box.add:SetShown(canManage and replyOpen and true or false)
     Carousel.Update(box.carousel, index, total)

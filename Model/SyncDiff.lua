@@ -25,6 +25,10 @@ local function bucket(key)
     return hash(key) % buckets + 1
 end
 
+local function isRaidChange(kind)
+    return kind == "R" or kind == "X"
+end
+
 local function row(key, entry)
     return table.concat({ key, entry.rev, entry.actor or "", entry.kind, entry.verified and "1" or "0", entry.stamp or "" }, ",")
 end
@@ -79,7 +83,7 @@ local function offer(fields, sender)
     local changed, rows = {}, {}
     for index, digest in ipairs(hashes) do changed[index] = digest ~= tonumber(peerHashes[index]) end
     for key, entry in pairs(entries) do
-        if changed[bucket(key)] then rows[#rows + 1] = row(key, entry) end
+        if changed[bucket(key)] and (not isRaidChange(entry.kind) or entry.verified) then rows[#rows + 1] = row(key, entry) end
     end
     table.sort(rows)
     sendPages("K", token, rows, sender.name)
@@ -128,11 +132,14 @@ end
 local function receiveOffers(fields, sender)
     local current = round
     if not current or fields[3] ~= current.token or TTR.Now() > current.untilTime then return end
+    local organizer = Guild.CanSchedule(sender)
     for _, item in ipairs(Wire.Split(fields[4], ";")) do
         local key, number, actor, kind, trust, stamp =
             item:match("^([%w:/%-]+),(%d+),([%w%-]*),([PLTRXANCDS]),([01]),([%w/%-]*)$")
         local rev = TTR.Int(number, 1, TTR.Now() + 300)
-        if rev and #key <= 128 and #actor <= 48 and #stamp <= 130 then
+        if rev and #key <= 128 and #actor <= 48 and #stamp <= 130 and
+            key:sub(1, 2) == (kind == "X" and "R:" or kind .. ":") and
+            (not isRaidChange(kind) or organizer and trust == "1") then
             local incoming = { rev = rev, actor = actor ~= "" and actor or nil,
                 kind = kind, verified = trust == "1", sender = sender, stamp = stamp }
             if Diff.Need(key, incoming, current.entries[key]) and prefer(incoming, current.offers[key]) then
@@ -152,10 +159,11 @@ local function sendChanges(fields, sender)
     local entries = Diff.Inventory()
     for _, key in ipairs(Wire.Split(fields[4], ";")) do
         if response.count >= 2000 then break end
-        if entries[key] and not response.sent[key] then
+        local entry = entries[key]
+        if entry and not response.sent[key] and (not isRaidChange(entry.kind) or entry.verified) then
             response.sent[key] = true
             response.count = response.count + 1
-            Diff.Send(entries[key], sender.name)
+            Diff.Send(entry, sender.name)
         end
     end
 end
@@ -180,7 +188,7 @@ function Diff.Inventory()
     local function add(kind, key, record, author, recordID, member, zoned, stamp)
         if not record then return end
         inventory[key] = { kind = kind, rev = record.rev, actor = author, cached = record.peerCache,
-            verified = not record.peerCache and (id == author or organizer),
+            verified = not record.peerCache and (organizer or id == author and not isRaidChange(kind)),
             record = record, id = recordID, member = member, zoned = zoned, stamp = stamp }
     end
     for member, profile in pairs(data.profiles) do

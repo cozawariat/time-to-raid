@@ -95,19 +95,13 @@ local function publishProfile(id, profile, target, bulk, cached, weeklyOnly)
     end
 end
 
-local function publishRaid(raid, target, bulk, cached)
+local function publishRaid(raid, target, bulk)
     if not Instances.IsRaid(raid) then return end
     if raid.slot then
         local term, approval, activity = raid.slot, raid.approval, raid.activity
-        enqueue(Wire.Encode(cached and "e" or "E", raid.id, term.rev, term.actor, raid.day, raid.start, raid.duration, raid.name,
+        enqueue(Wire.Encode("E", raid.id, term.rev, term.actor, raid.day, raid.start, raid.duration, raid.name,
             activity and activity.kind or "", activity and activity.key or "", term.baseRev or 0, term.baseActor or "",
             approval.rev, approval.actor, approval.status, approval.slotRev, approval.slotActor), target, bulk)
-    end
-    if cached then
-        local activity = raid.activity
-        enqueue(Wire.Encode("r", raid.id, raid.rev, raid.actor, raid.status, raid.day, raid.start, raid.duration, raid.name,
-            activity and activity.kind or "", activity and activity.key or ""), target, bulk)
-        return
     end
     enqueue(Wire.Encode("R", raid.id, raid.rev, raid.actor, raid.status, raid.day, raid.start, raid.duration, raid.name), target, bulk)
     if raid.activity then
@@ -126,8 +120,8 @@ local function replyMessage(raidID, id, reply, cached)
     return Wire.Encode(cached and "a" or "A", raidID, id, reply.rev, reply.answer)
 end
 
-local function deletionMessage(id, deletion, cached)
-    return Wire.Encode(cached and "x" or "X", id, deletion.rev, deletion.actor)
+local function deletionMessage(id, deletion)
+    return Wire.Encode("X", id, deletion.rev, deletion.actor)
 end
 
 local function calendarLinkMessage(id, link)
@@ -156,8 +150,8 @@ function Diff.Send(entry, target)
     elseif kind == "L" then publishDaily(id, record, target, true, cached, entry.zoned)
     elseif kind == "T" then publishDayTimes(id, record, target, true, cached, entry.zoned)
     elseif kind == "D" or kind == "S" then publishDate(id, entry.member, record, entry.value, kind == "S", target, true, cached)
-    elseif kind == "R" then publishRaid(record, target, true, cached)
-    elseif kind == "X" then enqueue(deletionMessage(id, record, cached), target, true)
+    elseif kind == "R" and not cached then publishRaid(record, target, true)
+    elseif kind == "X" and not cached then enqueue(deletionMessage(id, record), target, true)
     elseif kind == "A" then enqueue(replyMessage(id, entry.member, record, cached), target, true)
     elseif kind == "C" and not cached then enqueue(policyMessage(record), target, true)
     elseif kind == "N" and not cached then enqueue(calendarLinkMessage(id, record), target, true) end
@@ -470,43 +464,39 @@ local function acceptActivity(fields, sender)
     end
 end
 
-local function acceptRaid(fields, sender, cached)
+local function acceptRaid(fields, sender)
+    if not Guild.CanSchedule(sender) then return end
     local id, actor, status = fields[3], fields[5], fields[6]
     local rev = revision(fields[4])
     local day = TTR.Int(fields[7], Date.Today() - TTR.HistoryDays, Date.Today() + TTR.FutureDays + 1)
     local start = TTR.Int(fields[8], 0, 1439)
     local length = tonumber(fields[9])
     local name = cleanName(fields[10])
-    if #fields ~= (cached and 12 or 10) or not isID(id, 72) or not isID(actor, 48) or
+    if #fields ~= 10 or not isID(id, 72) or not isID(actor, 48) or
         not rev or not day or not start or not TTR.IsDuration(length) or not name then return end
-    if (cached and not Guild.CanSchedule(Guild.members[actor])) or
-        (not cached and not Guild.CanSchedule(sender)) then return end
     if status ~= "proposed" and status ~= "scheduled" then return end
 
     local data = TTR.guildData
-    local deletion = data.deletedRaids[id]
-    if deletion and (not deletion.peerCache or cached or rev <= deletion.rev) then return end
+    if data.deletedRaids[id] then return end
     local raids = data.raids
     local old = raids[id]
     if old and old.slot then return end
     local raid = { id = id, actor = actor, status = status, rev = rev, day = day,
-        start = start, duration = length, name = name, peerCache = cached }
-    if cached then raid.activity = readActivity(fields[11], fields[12])
-    elseif old and not old.peerCache and old.name == name then raid.activity = old.activity end
-    if acceptVersion(Versions.Key("R", id), old, raid, cached) then
+        start = start, duration = length, name = name }
+    if old and old.name == name then raid.activity = old.activity end
+    if newerRecord(old, raid) then
         local pending = Sync.activities[id]
-        if not cached and pending and not newest(raid, pending) then
+        if pending and not newest(raid, pending) then
             if pending.rev == rev and pending.actor == actor then raid.activity = pending.activity end
             Sync.activities[id] = nil
         end
         raids[id] = raid
-        data.deletedRaids[id] = nil
         return true
     end
 end
 
-local function acceptEvent(fields, sender, cached)
-    if #fields ~= 18 then return end
+local function acceptEvent(fields, sender)
+    if #fields ~= 18 or not Guild.CanSchedule(sender) then return end
     local id = fields[3]
     local term = { rev = revision(fields[4]), actor = fields[5],
         baseRev = revision(fields[12]), baseActor = fields[13] ~= "" and fields[13] or nil }
@@ -518,45 +508,30 @@ local function acceptEvent(fields, sender, cached)
     if term.baseRev then
         if term.baseRev >= term.rev or not isID(term.baseActor, 48) then return end
     elseif fields[12] ~= "0" or term.baseActor then return end
-    if cached then
-        if not Guild.CanSchedule(Guild.members[term.actor]) or not Guild.CanSchedule(Guild.members[chosen.actor]) then return end
-    elseif not Guild.CanSchedule(sender) then return end
-
     local day = TTR.Int(fields[6], Date.Today() - TTR.HistoryDays, Date.Today() + TTR.FutureDays + 1)
     local start, duration, name = TTR.Int(fields[7], 0, 1439), tonumber(fields[8]), cleanName(fields[9])
     local activity = readActivity(fields[10], fields[11])
     if not day or not start or not TTR.IsDuration(duration) or not name or (fields[10] ~= "" and not activity) then return end
     local raid = EventState.Received({ id = id, day = day, start = start, duration = duration, name = name,
-        activity = activity, peerCache = cached }, term, chosen)
+        activity = activity }, term, chosen)
     local data = TTR.guildData
-    local key = Versions.Key("R", id)
-    local deletion, old = data.deletedRaids[id], data.raids[id]
-    if deletion and (not deletion.peerCache or cached or raid.rev <= deletion.rev) then return end
-    if cached and old and not old.peerCache then
-        Versions.Remember(key, raid, old)
-        return
-    end
+    if data.deletedRaids[id] then return end
+    local old = data.raids[id]
     if old and not old.slot and raid.rev < old.rev then return end
     local merged = EventState.Merge(old, raid)
     if not merged then return end
-    if not merged.peerCache then Versions.Confirm(key, merged) end
-    data.raids[id], data.deletedRaids[id], Sync.activities[id] = merged, nil, nil
+    data.raids[id], Sync.activities[id] = merged, nil
     return true
 end
 
-local function acceptDeletion(fields, sender, cached)
+local function acceptDeletion(fields, sender)
+    if not Guild.CanSchedule(sender) then return end
     local id, rev, actor = fields[3], revision(fields[4]), fields[5]
     local cutoff = TTR.Now() - (TTR.FutureDays + TTR.HistoryDays + 2) * TTR.DaySeconds
     if #fields ~= 5 or not isID(id, 72) or not isID(actor, 48) or not rev or rev < cutoff then return end
-    if not Guild.CanSchedule(cached and Guild.members[actor] or not cached and sender) then return end
     local data = TTR.guildData
-    local raid = data.raids[id]
-    local deletion = { rev = rev, actor = actor, peerCache = cached }
-    if cached and raid and (not raid.peerCache or raid.rev > rev) then
-        Versions.Remember(Versions.Key("R", id), deletion, raid)
-        return
-    end
-    if not acceptVersion(Versions.Key("R", id), data.deletedRaids[id], deletion, cached) then return end
+    local deletion = { rev = rev, actor = actor }
+    if not newerRecord(data.deletedRaids[id], deletion) then return end
     data.deletedRaids[id] = deletion
     data.raids[id], data.replies[id], Sync.activities[id] = nil, nil, nil
     return true
@@ -689,16 +664,12 @@ local function snapshot(sender)
         if Instances.IsRaid(raid) then
             if not raid.peerCache and (provider or Guild.CanSchedule(Guild.me) and raid.actor == TTR.playerID) then
                 publishRaid(raid, target, true)
-            else
-                score = score + 1
             end
         end
     end
     for id, deletion in pairs(data.deletedRaids) do
         if not deletion.peerCache and (provider or Guild.CanSchedule(Guild.me) and deletion.actor == TTR.playerID) then
             enqueue(deletionMessage(id, deletion), target, true)
-        else
-            score = score + 1
         end
     end
     for raidID, replies in pairs(data.replies) do
@@ -729,12 +700,8 @@ local function sendPeerCache(sender)
     for id, profile in pairs(data.profiles) do
         if id ~= sender.id and id ~= TTR.playerID and Guild.members[id] then publishProfile(id, profile, target, true, true) end
     end
-    for id, deletion in pairs(data.deletedRaids) do
-        enqueue(deletionMessage(id, deletion, true), target, true)
-    end
     for raidID, raid in pairs(data.raids) do
         if Instances.IsRaid(raid) then
-            if raid.actor ~= TTR.playerID or raid.peerCache then publishRaid(raid, target, true, true) end
             for id, reply in pairs(data.replies[raidID] or {}) do
                 if Guild.members[id] and (reply.assignedBy or id ~= sender.id and id ~= TTR.playerID) then
                     enqueue(replyMessage(raidID, id, reply, true), target, true)
@@ -745,7 +712,7 @@ local function sendPeerCache(sender)
 end
 
 local cacheKinds = { p = "P", z = "P", m = "P", b = "P", l = "L", v = "L", t = "T", f = "T",
-    r = "R", e = "R", x = "R", a = "A", g = "A", d = "D", s = "S" }
+    a = "A", g = "A", d = "D", s = "S" }
 
 local function cachedSender(kind, fields, sender)
     if Sync.cacheSource == sender.id and TTR.Now() <= Sync.cacheUntil then return true end
@@ -797,11 +764,8 @@ function Sync.Receive(prefix, packet, channel, senderName)
         elseif kind == "b" then changed = acceptProfileDetails(fields, sender, true, true)
         elseif kind == "l" or kind == "t" or kind == "v" or kind == "f" then changed = acceptDaily(fields, sender, true)
         elseif kind == "d" or kind == "s" then changed = acceptDate(fields, sender, true)
-        elseif kind == "r" then changed = acceptRaid(fields, sender, true)
-        elseif kind == "e" then changed = acceptEvent(fields, sender, true)
         elseif kind == "a" then changed = acceptReply(fields, sender, true)
-        elseif kind == "g" then changed = acceptAssignment(fields, sender, true)
-        elseif kind == "x" then changed = acceptDeletion(fields, sender, true) end
+        elseif kind == "g" then changed = acceptAssignment(fields, sender, true) end
     end
     if changed then TTR.Changed() end
     return firstContact

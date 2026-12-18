@@ -84,26 +84,42 @@ assert(master.Sync.DeleteRaid(raid.id))
 receive(north, "E", officer, unpack(eventFields(scheduled)))
 assert(not north.guildData.raids[raid.id] and north.guildData.deletedRaids[raid.id])
 
--- With both organizers offline, the new member has to hear from two distinct caches.
+-- Regular members cannot relay event changes. A different organizer can restore confirmed records.
 second.online = false
 local onlyNorth = assert(master.Sync.Propose("Hyjal Summit", day, 1300, 180))
 second.online, first.online = true, false
 local onlySouth = assert(master.Sync.Propose("The Barrow Deeps", day, 1310, 180))
 assert(north.guildData.raids[onlyNorth.id] and not north.guildData.raids[onlySouth.id])
 assert(south.guildData.raids[onlySouth.id] and not south.guildData.raids[onlyNorth.id])
+local retained = assert(master.Sync.Propose("Onyxia", day + 1, 1200, 180))
 leader.online, officer.online, first.online = false, false, true
 local late = R.Member("Player-3-E", "Eris-Forever", "Member", 2)
 R.Event(firstClient, "GUILD_ROSTER_UPDATE")
 R.Event(secondClient, "GUILD_ROSTER_UPDATE")
-local lateClient = R.Client(late)
+local cachedRaid = {}
+for key, value in pairs(onlyNorth) do cachedRaid[key] = value end
+cachedRaid.peerCache = true
+local saved = { guilds = { [master.Guild.key] = {
+    policy = master.guildData.policy,
+    profiles = {}, replies = {},
+    raids = { [onlyNorth.id] = cachedRaid, [retained.id] = retained },
+    deletedRaids = { [onlySouth.id] = { actor = leader.id, rev = R.now, peerCache = true } },
+    syncCandidates = { ["R:" .. retained.id] = { actor = leader.id, rev = R.now, at = R.now } },
+} } }
+local lateClient = R.Client(late, saved)
 R.Advance(3)
 R.Advance(2)
 local catchup = lateClient.namespace.guildData
-assert(catchup.raids[onlyNorth.id] and catchup.raids[onlyNorth.id].peerCache)
-assert(catchup.raids[onlySouth.id] and catchup.raids[onlySouth.id].peerCache)
-assert(catchup.deletedRaids[raid.id] and not catchup.raids[raid.id])
+assert(not catchup.raids[onlyNorth.id] and not catchup.raids[onlySouth.id])
+assert(not catchup.deletedRaids[onlySouth.id] and not catchup.deletedRaids[raid.id])
+assert(catchup.raids[retained.id] == retained and not catchup.syncCandidates["R:" .. retained.id])
 
--- An older live packet must not replace a more recent displayed cache on a fresh install.
-local provisional = catchup.raids[onlyNorth.id]
-receive(lateClient.namespace, "R", leader, provisional.id, provisional.rev - 1, leader.id, "proposed", day, 1100, 180, provisional.name)
-assert(catchup.raids[provisional.id] == provisional and provisional.start == 1300)
+R.Advance(11)
+officer.online = true
+R.Event(officerClient, "GUILD_ROSTER_UPDATE")
+R.Event(lateClient, "GUILD_ROSTER_UPDATE")
+assert(lateClient.namespace.Sync.Request(true))
+R.Advance(3)
+assert(catchup.raids[onlyNorth.id] and not catchup.raids[onlyNorth.id].peerCache)
+assert(catchup.raids[onlySouth.id] and not catchup.raids[onlySouth.id].peerCache)
+assert(catchup.deletedRaids[raid.id] and not catchup.raids[raid.id])

@@ -6,7 +6,7 @@ local Zone, Daily = TTR.TimeZone, TTR.DailyAvailability
 local Calendar = {}
 TTR.Calendar = Calendar
 local sidebarWidth, cellHeight, cellStride = 510, 74, 78
-local gridTop = 129
+local filtersTop, gridTop = 75, 129
 
 local function setMonth(view, day)
     local p = Date.Parts(day)
@@ -133,6 +133,9 @@ function Calendar.Refresh(view)
     view.dateText:SetText(Date.Label(view.day))
 
     local profiles = TTR.guildData and TTR.guildData.profiles or {}
+    local showDemo = not IsInGuild()
+    view.filters:SetShown(not showDemo)
+    view.guildNotice:SetShown(showDemo)
     Filters.Refresh(view.filters)
     local roster = RosterFilters.Apply(view.filters.state, Guild.raidMembers, profiles)
     view.filteredRoster = roster
@@ -224,7 +227,10 @@ function Calendar.Create(parent)
     view.cells, view.day = {}, Zone.Today(view.zone)
     setMonth(view, view.day)
     view.monthText = W.Caption(view, "", gridLeft, 19, 30, "heading", nil, "display")
-    view.filters = Filters.Create(view, gridLeft, 75, gridRight - gridLeft, function() Calendar.Refresh(view) end)
+    view.filters = Filters.Create(view, gridLeft, filtersTop, gridRight - gridLeft, function() Calendar.Refresh(view) end)
+    view.guildNotice = W.Caption(view,
+        "|TInterface\\GossipFrame\\AvailableQuestIcon:18:18|t  Demo mode. Join a guild for full access to Time to Raid.",
+        gridLeft, filtersTop + 3, 13, "text", gridRight - gridLeft)
     view.duration = view.filters.duration
     view.prev = W.At(W.IconButton(view, 27, 38, "Left", function() stepMonth(view, -1) end, "Previous month"),
         view, gridRight - 61, 17)

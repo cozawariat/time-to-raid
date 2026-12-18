@@ -18,6 +18,18 @@ function Guild.Request()
     end
 end
 
+local function clearUnverifiedEvents(data)
+    for id, raid in pairs(data.raids) do
+        if raid.peerCache then data.raids[id] = nil end
+    end
+    for id, deletion in pairs(data.deletedRaids) do
+        if deletion.peerCache then data.deletedRaids[id] = nil end
+    end
+    for key in pairs(data.syncCandidates) do
+        if key:sub(1, 2) == "R:" then data.syncCandidates[key] = nil end
+    end
+end
+
 function Guild.Refresh()
     local key
     if IsInGuild() then
@@ -46,6 +58,7 @@ function Guild.Refresh()
     data.deletedRaids = data.deletedRaids or {}
     data.calendarLinks = data.calendarLinks or {}
     data.syncCandidates = data.syncCandidates or {}
+    if changed then clearUnverifiedEvents(data) end
     TTR.db.guilds[key] = data
     TTR.guildData = data
 
