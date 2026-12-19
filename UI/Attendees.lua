@@ -4,6 +4,7 @@ TTR.Attendees = Attendees
 local W, Date, Theme, Planner = TTR.W, TTR.Date, TTR.Theme, TTR.Planner
 local Zone = TTR.TimeZone
 local Roles, RoleIcons = TTR.PlayerRoles, TTR.RoleIcons
+local ClassIcons = TTR.ClassIcons
 local PlayerTooltip = TTR.PlayerTooltip
 local headerHeight, rowHeight = 26, 26
 local fontSize, classSize, roleSize, roleGap = 13, 22, 18, 3
@@ -103,9 +104,7 @@ local function showRows(list)
         row:SetShown(item and true or false)
         if item then
             local class = item.member.class
-            local coords = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-            row.icon:SetShown(coords ~= nil)
-            if coords then row.icon:SetTexCoord(unpack(coords)) end
+            ClassIcons.SetClass(row.icon, class)
             row.name:SetText(item.name)
             W.Color(row.name, class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] or "text")
             local roleX = list.roleX
@@ -174,9 +173,7 @@ function Attendees.Create(parent, width, height, emptyCaption, removeAttendee)
         row:EnableMouse(true)
         row:EnableMouseWheel(true)
         row:SetScript("OnMouseWheel", list:GetScript("OnMouseWheel"))
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(classSize, classSize)
-        row.icon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+        row.icon = ClassIcons.Create(row, classSize)
         row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
         row.name = W.Text(row, "", fontSize, "text", nameWidth, "semibold")
         row.name:SetPoint("LEFT", row, "LEFT", nameX, 0)

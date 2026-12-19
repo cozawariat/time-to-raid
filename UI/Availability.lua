@@ -5,7 +5,7 @@ local Guild, Roster = TTR.Guild, TTR.AvailabilityRoster
 local Availability = {}
 TTR.Availability = Availability
 local tableLeft, tableTop, rowHeight = 22, 133, 40
-local sidebarWidth, sidebarGap = 322, 16
+local sidebarWidth, sidebarGap = 422, 16
 
 local intervals = {}
 for days = 1, 7 do
@@ -41,7 +41,7 @@ local function layoutSchedule(view, compact)
     local right = view.right - (compact and sidebarWidth + sidebarGap or 0)
     local width = right - tableLeft
     local likelihoodX, startX, durationX, startWidth = 330, 615, 860, 170
-    if compact then likelihoodX, startX, durationX, startWidth = 128, 382, 552, 116 end
+    if compact then likelihoodX, startX, durationX, startWidth = 128, 365, 524, 116 end
     local tablePanel, tableHead = view.tablePanel, view.tableHead
     tablePanel:SetWidth(width)
     tableHead:SetWidth(width - 2)

@@ -20,31 +20,9 @@ local function rankList()
     return names
 end
 
-local function checkButton(parent, width, label, action)
-    local button = W.Button(parent, width, 34, label, action, false, "button", nil, false)
-    button.fill, button.edge = "card", "line"
-    button.label:ClearAllPoints()
-    button.label:SetPoint("LEFT", button, "LEFT", 34, 0)
-    button.check = W.At(W.Panel(button, 16, 16, "field", "check", "fieldEdge"), button, 10, 9)
-    button.check.nativeKind = "checkbox"
-    button.check:EnableMouse(false)
-    button.tick = W.Icon(button.check, "Check", 13, "accentText")
-    button.tick:SetPoint("CENTER")
-    return button
-end
-
-local function setChecked(button, checked)
-    local check = button.check
-    check.checked = checked
-    check.fill = checked and "accent" or "field"
-    check.edge = checked and "accent" or "fieldEdge"
-    W.Paint(check)
-    button.tick:SetShown(checked and not check.nativePainted)
-end
-
 local function refreshScaleControls(view)
     local manual, value = TTR.Window.ScalePreference()
-    setChecked(view.manualScale, manual)
+    view.manualScale:SetChecked(manual)
     view.scaleSlider:SetEnabled(manual)
     view.scaleSlider:SetValue(value)
     view.scaleSlider.thumb:SetAlpha(manual and 1 or 0.45)
@@ -55,7 +33,7 @@ end
 local function createScaleControls(view, parent)
     local window = TTR.Window
     local minimum, maximum = window.MinimumScalePercent, window.MaximumScalePercent
-    view.manualScale = W.At(checkButton(parent, 235, "Manual window scaling", function()
+    view.manualScale = W.At(W.CheckButton(parent, 235, "Manual window scaling", function()
         TTR.db.manualWindowScale = TTR.db.manualWindowScale ~= true
         refreshScaleControls(view)
         window.RefreshScale()
@@ -107,7 +85,7 @@ function Settings.Refresh(view)
         end
     end
     view.theme:SetValue(TTR.Theme.CurrentName())
-    setChecked(view.scheduledFirst, TTR.db.showScheduledRaidsFirst ~= false)
+    view.scheduledFirst:SetChecked(TTR.db.showScheduledRaidsFirst ~= false)
     refreshScaleControls(view)
 
     local ranks = rankList()
@@ -117,7 +95,7 @@ function Settings.Refresh(view)
         slot.rank = rank and rank.name
         if slot.rank then
             slot.label:SetText((slot.rank:gsub("|", "||")))
-            setChecked(slot, view.draft[slot.rank] == true)
+            slot:SetChecked(view.draft[slot.rank] == true)
         end
     end
     view.save:SetShown(master == true)
@@ -149,7 +127,7 @@ function Settings.Create(parent)
     local themes = {}
     for _, name in ipairs(TTR.Theme.Names) do themes[#themes + 1] = { name, name } end
     view.theme = W.At(W.Select(themeCard, 160, themes, TTR.Theme.CurrentName(), TTR.Theme.Select, 32), themeCard, width - 174, 13)
-    view.scheduledFirst = W.At(checkButton(themeCard, width - 26, "Show scheduled raids first on calendar tiles", function()
+    view.scheduledFirst = W.At(W.CheckButton(themeCard, width - 26, "Show scheduled raids first on calendar tiles", function()
         TTR.db.showScheduledRaidsFirst = TTR.db.showScheduledRaidsFirst == false
         Settings.Refresh(view)
     end), themeCard, 13, 57)
@@ -162,7 +140,7 @@ function Settings.Create(parent)
     local slotWidth = math.floor((width - 22) / 3)
     for index = 1, 10 do
         local column, row = (index - 1) % 3, math.floor((index - 1) / 3)
-        local slot = W.At(checkButton(view, slotWidth, "", function(self)
+        local slot = W.At(W.CheckButton(view, slotWidth, "", function(self)
             if not self.rank then return end
             view.draft[self.rank] = not view.draft[self.rank] or nil
             Settings.Refresh(view)

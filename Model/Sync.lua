@@ -6,6 +6,7 @@ local Receipts = TTR.SyncReceipts
 local EventState = TTR.EventState
 local Instances = TTR.Instances
 local Queue = TTR.SyncQueue
+local AddonVersions = TTR.AddonVersions
 local enqueue = Queue.Enqueue
 local Sync = { lastHello = 0, repliesTo = {}, cacheReplies = {}, peers = {},
     unlimited = {}, activities = {}, pendingDaily = {}, pendingDetails = {} }
@@ -186,9 +187,11 @@ function Sync.Request(force)
     if not Guild.me or not Sync.available then return end
     local now = TTR.Now()
     if now - Sync.lastHello < (force and 10 or 90) then return end
+    local firstRequest = Sync.lastHello == 0
     Sync.lastHello = now
     Diff.Request()
     enqueue(Wire.Encode("H"))
+    AddonVersions.Announce(firstRequest)
     local offers = {}
     Sync.offers = offers
     C_Timer.After(3, function()
@@ -217,6 +220,7 @@ function Sync.GuildReady(changed)
         Sync.peers = {}
         Diff.Reset()
         Queue.Reset()
+        AddonVersions.Reset()
         Sync.unlimited, Sync.activities, Sync.pendingDaily, Sync.pendingDetails = {}, {}, {}, {}
         Wire.incoming = {}
     end
@@ -732,6 +736,7 @@ function Sync.Receive(prefix, packet, channel, senderName)
     Sync.peers[sender.id] = TTR.Now()
 
     local kind = fields[2]
+    if kind == "VER" then return AddonVersions.Receive(fields, channel, sender) or firstContact end
     local changed
     if Receipts.Receive(kind, fields, channel, sender) then return firstContact end
     if Diff.Receive(kind, fields, channel, sender) then return firstContact end

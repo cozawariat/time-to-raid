@@ -125,13 +125,15 @@ end
 
 local function createPriority(group)
     local button = CreateFrame("Button", nil, group)
-    button:SetSize(55, 23)
-    button.check = W.At(W.Panel(button, 16, 16, "field", "check", "fieldEdge"), button, 0, 3)
+    button:SetSize(68, 23)
+    button.check = W.Panel(button, 22, 22, "field", "check", "fieldEdge")
+    button.check:SetPoint("LEFT", button, "LEFT")
     button.check.nativeKind = "checkbox"
     button.check:EnableMouse(false)
-    button.tick = W.Icon(button.check, "Check", 11, "accent")
+    button.tick = W.Icon(button.check, "Check", 15, "accent")
     button.tick:SetPoint("CENTER")
-    button.label = W.Caption(button, "Prio", 22, 4, 11, "text", nil, "semibold")
+    button.label = W.Text(button, "Prio", 14, "text", nil, "semibold")
+    button.label:SetPoint("LEFT", button.check, "RIGHT", 7, 0)
     button:SetScript("OnClick", function()
         group.state.priority = not group.state.priority
         group.onChange()

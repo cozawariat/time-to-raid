@@ -9,7 +9,7 @@ for name in string.gmatch([[
     ClearAllPoints SetPoint SetAllPoints SetBackdrop SetBackdropColor SetBackdropBorderColor SetJustifyH SetJustifyV
     SetTextColor SetFontObject SetTextInsets SetAutoFocus SetMaxLetters ClearFocus SetFocus SetMaxLines SetWordWrap
     EnableMouse EnableMouseWheel SetClampedToScreen SetMovable RegisterForDrag StartMoving StopMovingOrSizing SetFrameStrata
-    SetAlpha SetColorTexture SetOwner AddLine SetVertexColor SetTexCoord SetRotation HighlightText LockHighlight UnlockHighlight
+    SetAlpha SetColorTexture SetOwner AddLine SetVertexColor SetRotation HighlightText LockHighlight UnlockHighlight
 ]], "%S+") do methods[name] = function() end end
 
 function methods:SetPoint(...)
@@ -19,6 +19,7 @@ function methods:SetSize(w, h) self.width, self.height = w, h end
 function methods:SetWidth(value) self.width = value end
 function methods:SetHeight(value) self.height = value end
 function methods:SetTexture(value) self.texture = value end
+function methods:SetTexCoord(...) self.texCoords = { ... } end
 function methods:SetAtlas(value) self.atlas = value end
 function methods:GetWidth() return self.width or 0 end
 function methods:GetHeight() return self.height end
@@ -94,14 +95,18 @@ function methods:SetEnabled(enabled)
     local handler = self.scripts[enabled and "OnEnable" or "OnDisable"]
     if handler then handler(self) end
 end
+function methods:SetChecked(value) self.checked = value and true or false end
+function methods:GetChecked() return self.checked == true end
 function methods:Click()
-    if self.enabled and self.scripts.OnClick then self.scripts.OnClick(self) end
+    if not self.enabled then return end
+    if self.kind == "CheckButton" then self:SetChecked(not self:GetChecked()) end
+    if self.scripts.OnClick then self.scripts.OnClick(self) end
 end
 function methods:CreateFontString() return object("fontstring", self) end
 function methods:CreateTexture() return object("texture", self) end
 
 function Runtime.Member(id, name, rank, index)
-    local member = { id = id, name = name, rank = rank, index = index, level = 60, online = true }
+    local member = { id = id, name = name, rank = rank, index = index, level = 60, class = "MAGE", online = true }
     Runtime.roster[#Runtime.roster + 1] = member
     return member
 end
@@ -150,7 +155,7 @@ function Runtime.Client(member, saved)
     env.GetGuildRosterInfo = function(index)
         local guildmate = Runtime.roster[index]
         return guildmate.name, guildmate.rank, guildmate.index, guildmate.level, "", "", "", "", guildmate.online,
-            0, "MAGE", 0, 0, false, false, 0, guildmate.id
+            0, guildmate.class, 0, 0, false, false, 0, guildmate.id
     end
     env.C_ChatInfo = {
         RegisterAddonMessagePrefix = function() return 0 end,

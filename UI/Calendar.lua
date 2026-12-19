@@ -1,4 +1,4 @@
-local addonName, TTR = ...
+local _, TTR = ...
 local W, Date, Planner, Guild = TTR.W, TTR.Date, TTR.Planner, TTR.Guild
 local Instances, DayCell, Sidebar = TTR.Instances, TTR.CalendarDay, TTR.CalendarSidebar
 local Filters, RosterFilters = TTR.CalendarFilters, TTR.RosterFilters
@@ -261,7 +261,7 @@ function Calendar.Create(parent)
             view, gridLeft + column * (cellWidth + cellGap), gridTop + row * cellStride)
     end
     makeLegend(view, gridLeft, gridRight)
-    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
+    local version = TTR.AddonVersions.Current()
     if version and version ~= "" then
         local label = W.Text(view, "v" .. version, 10, "muted")
         label:SetPoint("BOTTOMRIGHT", view, "BOTTOMLEFT", gridRight, 10)

@@ -1,16 +1,19 @@
 local _, TTR = ...
 local W, Guild, Sync = TTR.W, TTR.Guild, TTR.Sync
+local ClassIcons, Versions = TTR.ClassIcons, TTR.AddonVersions
 local Roster = {}
 TTR.AvailabilityRoster = Roster
 
 local height, rowHeight, rowCount = 362, 24, 11
-local playerX, addonX, availabilityX = 14, 153, 241
+local playerX, addonX, availabilityX = 14, 218, 326
+local classSize, nameGap = 18, 7
 local updateDays = 7
 
 local function addonStatus(member, profile)
     local seen = Sync.peers[member.id]
-    if member.id == TTR.playerID or (member.online and seen) then return "Detected", "success" end
-    if seen or profile then return "Seen before", "muted" end
+    local version = Versions.ForMember(member.id)
+    if member.id == TTR.playerID or (member.online and seen) then return version or "Detected", "success" end
+    if version or seen or profile then return version or "Seen before", "muted" end
     return "Not detected", "muted"
 end
 
@@ -18,6 +21,8 @@ local function rowTooltip(row)
     if not row.member then return end
     GameTooltip:SetOwner(row, "ANCHOR_LEFT")
     GameTooltip:SetText(row.member.name)
+    local version = Versions.ForMember(row.member.id)
+    if version then GameTooltip:AddLine("Last reported addon version " .. version) end
     if row.updated then
         local zone = TTR.TimeZone
         local day, minute = zone.Local(zone.Current(), math.floor(row.updated / 60))
@@ -56,7 +61,10 @@ local function showRows(panel)
             local updated = profile and tonumber(profile.updated)
             local outdated = updated and now - updated >= updateDays * TTR.DaySeconds
             row.updated = updated
+            local class = member.class
+            ClassIcons.SetClass(row.icon, class)
             row.name:SetText(member.name)
+            W.Color(row.name, class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] or "text")
             row.addon:SetText(addon)
             W.Color(row.addon, color)
             row.availability:SetText(updated and (outdated and "Outdated" or "Current") or "No data")
@@ -97,10 +105,14 @@ function Roster.Create(parent, width)
         row:SetSize(width - 2, rowHeight)
         W.At(row, panel, 1, 60 + (index - 1) * rowHeight)
         if index % 2 == 0 then W.Line(row, 0, 0, width - 2, rowHeight, "tableBand", "BACKGROUND") end
-        row.name = W.Caption(row, "", playerX - 1, 5, 12, "text", addonX - playerX - 10, "semibold")
+        row.icon = ClassIcons.Create(row, classSize)
+        row.icon:SetPoint("LEFT", row, "LEFT", playerX - 1, 0)
+        local nameX = playerX + classSize + nameGap
+        row.name = W.Caption(row, "", nameX - 1, 5, 12, "text", addonX - nameX - 10, "semibold")
         row.name:SetMaxLines(1)
         row.name:SetWordWrap(false)
-        row.addon = W.Caption(row, "", addonX - 1, 5, 11, "muted")
+        row.addon = W.Caption(row, "", addonX - 1, 5, 11, "muted", availabilityX - addonX - 10)
+        row.addon:SetWordWrap(false)
         row.availability = W.Caption(row, "", availabilityX - 1, 5, 11, "muted")
         row:EnableMouse(true)
         row:EnableMouseWheel(true)

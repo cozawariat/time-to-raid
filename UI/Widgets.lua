@@ -140,7 +140,33 @@ function W.IconButton(parent, width, height, icon, action, tooltip, style, tint)
     return button
 end
 
-function W.Choices(parent, options, width, height, gap, onChange, allowClear)
+function W.CheckButton(parent, width, label, action, height)
+    height = height or 34
+    local button = W.Button(parent, width, height, label, action, false, "button", nil, false)
+    button.fill, button.edge = "card", "line"
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", button, "LEFT", 34, 0)
+    button.check = W.At(W.Panel(button, 16, 16, "field", "check", "fieldEdge"), button, 10, (height - 16) / 2)
+    button.check.nativeKind = "checkbox"
+    button.check:EnableMouse(false)
+    button.tick = W.Icon(button.check, "Check", 13, "accentText")
+    button.tick:SetPoint("CENTER")
+
+    function button:SetChecked(checked)
+        local check = self.check
+        check.checked = checked
+        check.fill = checked and "accent" or "field"
+        check.edge = checked and "accent" or "fieldEdge"
+        W.Paint(check)
+        self.tick:SetShown(checked and not check.nativePainted)
+    end
+
+    W.Paint(button)
+    button:SetChecked(false)
+    return button
+end
+
+function W.Choices(parent, options, width, height, gap, onChange)
     local group = CreateFrame("Frame", nil, parent)
     group:SetSize(#options * (width + gap) - gap, height)
     group.buttons = {}
@@ -166,10 +192,8 @@ function W.Choices(parent, options, width, height, gap, onChange, allowClear)
     for index, option in ipairs(options) do
         local value = option[1]
         local button = W.Button(group, width, height, option[2] or "", function()
-            local nextValue = value
-            if allowClear and group.value == value then nextValue = nil end
-            group:SetValue(nextValue)
-            if onChange then onChange(nextValue) end
+            group:SetValue(value)
+            if onChange then onChange(value) end
         end, false, "pill")
         button.radiusOverride = math.floor(math.min(width, height) / 2)
         W.At(button, group, (index - 1) * (width + gap), 0)
@@ -195,8 +219,8 @@ for level = 0, 4 do
     }
 end
 
-function W.LikelihoodChoices(parent, onChange, allowClear)
-    return W.Choices(parent, likelihoodOptions, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange, allowClear)
+function W.LikelihoodChoices(parent, onChange)
+    return W.Choices(parent, likelihoodOptions, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange)
 end
 
 local availabilityDurations = { { 60, "1", tooltip = "1 hour" }, { 120, "2", tooltip = "2 hours" }, { 180, "3", tooltip = "3 hours" },
