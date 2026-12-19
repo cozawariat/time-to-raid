@@ -1,11 +1,12 @@
 local _, TTR = ...
 local W, Date, Planner, Guild = TTR.W, TTR.Date, TTR.Planner, TTR.Guild
 local Instances, DayCell, Sidebar = TTR.Instances, TTR.CalendarDay, TTR.CalendarSidebar
+local EventPanel, Events = TTR.EventPanel, TTR.Events
 local Filters, RosterFilters = TTR.CalendarFilters, TTR.RosterFilters
 local Zone, Daily = TTR.TimeZone, TTR.DailyAvailability
 local Calendar = {}
 TTR.Calendar = Calendar
-local sidebarWidth, cellHeight, cellStride = 510, 74, 78
+local sidebarWidth, cellHeight, cellStride = Sidebar.Width, 74, 78
 local filtersTop, gridTop = 75, 129
 
 local function setMonth(view, day)
@@ -34,11 +35,7 @@ end
 
 local function markSelectedEventSeen(view, now)
     if view.sidebarTab ~= "events" or not view.currentList then return end
-    local raid = view.currentList[view.currentIndex]
-    if raid and raid.status == "proposed" and not TTR.character.seen[raid.id] then
-        TTR.character.seen[raid.id] = now
-        TTR.Notifications.Refresh()
-    end
+    EventPanel.MarkSeen(view.currentList[view.currentIndex], now)
 end
 
 local function groupEvents(data, zone)
@@ -51,23 +48,11 @@ local function groupEvents(data, zone)
             list[#list + 1] = raid
             byDay[day] = list
 
-            local replies = data.replies[raid.id] or {}
-            local yes, no = 0, 0
-            for member, reply in pairs(replies) do
-                if Guild.raidMembers[member] then
-                    if reply.answer == "yes" then yes = yes + 1
-                    elseif reply.answer == "no" then no = no + 1 end
-                end
-            end
-            summaries[raid.id] = { raid = raid, yes = yes, no = no, replies = replies }
+            summaries[raid.id] = EventPanel.Summary(raid, data.replies[raid.id])
         end
     end
     for _, list in pairs(byDay) do
-        table.sort(list, function(left, right)
-            if left.day ~= right.day then return left.day < right.day end
-            if left.start ~= right.start then return left.start < right.start end
-            return left.id < right.id
-        end)
+        table.sort(list, Events.Chronological)
     end
     return byDay, summaries
 end
@@ -105,9 +90,7 @@ local function updateSidebar(view, result, list, summaries, now, profiles, roste
     local raid = list[index]
     view.selectedRaid = raid and raid.id
     markSelectedEventSeen(view, now)
-    local rosterCount = 0
-    for _ in pairs(Guild.raidMembers) do rosterCount = rosterCount + 1 end
-    Sidebar.Proposal(view, raid and summaries[raid.id], index, #list, canSchedule, profiles, rosterCount)
+    EventPanel.Refresh(view.invite, raid and summaries[raid.id], index, #list, profiles)
 end
 
 function Calendar.Refresh(view)

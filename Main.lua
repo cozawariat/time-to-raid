@@ -32,6 +32,7 @@ events:SetScript("OnEvent", function(_, event, ...)
             local target = TTR.Trim(argument or ""):lower()
             if target == "" then TTR.Window.Toggle()
             elseif target == "wowcalendar" then TTR.WoWCalendarOverlay.Open()
+            elseif target == "settings" or target == "raids" then TTR.Window.SetMode("full", target)
             else TTR.Window.Show(target) end
         end
         TTR.Guild.Request()

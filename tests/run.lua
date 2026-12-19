@@ -116,7 +116,7 @@ slot2[weekday].duration = 0
 local shortWeekday = date.Weekday(day + 3)
 slot2[shortWeekday].duration = 60
 assert(not player.Sync.SaveProfile(slot2, {}, 1))
-player.Window.Show("calendar")
+player.Window.SetMode("full", "calendar")
 local setup = player.Window.views.availability
 assert(player.Window.active == "availability" and not setup.save:IsEnabled())
 assert(not player.Window.tabs.calendar:IsEnabled())
@@ -727,10 +727,11 @@ dofile("tests/availability_roster.lua")
 dofile("tests/native_tabs.lua")
 dofile("tests/calendar_priority.lua")
 dofile("tests/calendar_event_carousel.lua")
+dofile("tests/essential.lua")
 dofile("tests/calendar_slots.lua")
 dofile("tests/calendar_guild_notice.lua")
 dofile("tests/raid_level_requirement.lua")
 dofile("tests/window_scale.lua")
 dofile("tests/time_format.lua")
 
-print("PASS: calendar publishing and raid overlay, raids and roles, guild sync and roster, native tabs, priority forecasts, overrides, both carousels, and time formats.")
+print("PASS: calendar publishing and raid overlay, raids and roles, guild sync and roster, native tabs, priority forecasts, overrides, carousels, Essential mode, and time formats.")

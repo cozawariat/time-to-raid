@@ -44,7 +44,7 @@ picker.search:SetText("Bryn")
 assert(#picker.matches == 0)
 
 learnerAddon.Window.ShowRaid(raid)
-local sidebar = learnerAddon.Window.views.calendar.invite
+local sidebar = learnerAddon.Window.essential.invite
 assert(not sidebar.confirm:IsEnabled() and not sidebar.decline:IsEnabled())
 assert(sidebar.response:GetText() == "Only level 60 guild members can sign up.")
 

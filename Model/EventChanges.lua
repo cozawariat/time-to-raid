@@ -12,6 +12,12 @@ function Events.IsOpen(raid)
     return Instances.IsRaid(raid) and Date.Absolute(raid.day, raid.start) > TTR.Now()
 end
 
+function Events.Chronological(left, right)
+    if left.day ~= right.day then return left.day < right.day end
+    if left.start ~= right.start then return left.start < right.start end
+    return left.id < right.id
+end
+
 function Events.Version(raid)
     return { id = raid.id, rev = raid.rev, actor = raid.actor, stamp = EventState.Stamp(raid) }
 end

@@ -14,11 +14,46 @@ local function template(owner, kind, name, levelOffset)
     return frame
 end
 
+function NativeSkin.PortraitSize()
+    return UIParent:GetEffectiveScale() > 1 and 74 or 56
+end
+
 function NativeSkin.LayoutPortrait(chrome)
     if not chrome or not chrome.SetPortraitTextureSizeAndOffset then return end
     -- Match the portrait opening in the standard and high-density frame art.
-    local highDensity = UIParent:GetEffectiveScale() > 1
-    chrome:SetPortraitTextureSizeAndOffset(highDensity and 74 or 56, -3, highDensity and 4 or 7)
+    local size = NativeSkin.PortraitSize()
+    chrome:SetPortraitTextureSizeAndOffset(size, -3, size == 74 and 4 or 7)
+end
+
+function NativeSkin.ResizeButton(parent, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    local getAtlas = C_Texture and C_Texture.GetAtlasInfo
+    local useAtlas = getAtlas and button.SetNormalAtlas and button.SetPushedAtlas and button.SetHighlightAtlas and
+        getAtlas("RedButton-Expand") and getAtlas("RedButton-Expand-Pressed") and
+        getAtlas("RedButton-Condense") and getAtlas("RedButton-Condense-Pressed") and getAtlas("RedButton-Highlight")
+    local size = useAtlas and 24 or 32
+    button:SetSize(size, size)
+    button:SetScript("OnClick", onClick)
+    local textureBase = "Interface\\Buttons\\UI-Panel-"
+    if useAtlas then
+        button:SetHighlightAtlas("RedButton-Highlight", "ADD")
+    else
+        button:SetHighlightTexture(textureBase .. "MinimizeButton-Highlight", "ADD")
+    end
+
+    function button:SetCompact(compact)
+        if useAtlas then
+            local atlas = compact and "RedButton-Expand" or "RedButton-Condense"
+            self:SetNormalAtlas(atlas)
+            self:SetPushedAtlas(atlas .. "-Pressed")
+        else
+            local texture = textureBase .. (compact and "BiggerButton" or "SmallerButton")
+            self:SetNormalTexture(texture .. "-Up")
+            self:SetPushedTexture(texture .. "-Down")
+        end
+    end
+
+    return button
 end
 
 function NativeSkin.Chrome(owner)

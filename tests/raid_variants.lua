@@ -45,8 +45,8 @@ local shared = peer.guildData.raids[raid.id]
 assert(shared.activity.key == raid.activity.key and peer.Instances.PlayerLimit(shared) == 10,
     "A guildmate without LFG metadata receives the selected size")
 peer.Window.ShowRaid(shared)
-assert(peer.Window.views.calendar.invite.time:GetText() == "3h · 10 players")
-assert(peer.Window.views.calendar.invite.roles.composition:IsShown())
+assert(peer.Window.essential.invite.time:GetText():find("3h · 10 players$", 1))
+assert(peer.Window.essential.invite.roles.composition:IsShown())
 
 local existing = assert(gm.Sync.Propose("Hyjal Summit", day, 1230, 180, { kind = "raid", key = "raid-lfg-202" }))
 gm.Window.EditRaid(existing)

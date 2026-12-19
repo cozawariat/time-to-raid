@@ -22,14 +22,19 @@ function Indicator.Refresh()
     if GameTooltip:IsOwned(frame) then showTooltip(frame) end
 end
 
+function Indicator.Layout(window, native, eventPane)
+    local frame = Indicator.frame
+    frame:ClearAllPoints()
+    if eventPane then
+        frame:SetPoint("TOPLEFT", eventPane, "BOTTOMLEFT", 0, -6)
+    else
+        frame:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", native and 33 or 27, native and 19 or 10)
+    end
+end
+
 function Indicator.Create(window)
     local frame = CreateFrame("Frame", nil, window)
     frame:SetSize(295, 15)
-    Theme.Bind(frame, function(object)
-        local native = Theme.Palette().native and TTR.NativeSkin.Chrome(window) ~= nil
-        object:ClearAllPoints()
-        object:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", native and 33 or 27, native and 19 or 10)
-    end)
     frame:SetFrameLevel(window:GetFrameLevel() + 10)
     frame:EnableMouse(true)
     frame.dot = W.Dot(frame, 0, 5, 6, "muted")

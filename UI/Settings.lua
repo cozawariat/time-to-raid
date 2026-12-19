@@ -3,7 +3,6 @@ local W, Guild, Date = TTR.W, TTR.Guild, TTR.Date
 local Settings = {}
 TTR.Settings = Settings
 local permissionsTop = 360
-local timeFormats = { { 12, "12-hour (AM/PM)" }, { 24, "24-hour" } }
 
 local function rankList()
     local names, seen = {}, {}
@@ -134,10 +133,7 @@ function Settings.Create(parent)
         Settings.Refresh(view)
     end), themeCard, 13, 57)
     local timeFormatLabel = W.Text(themeCard, "Time format", 14, "text", nil, "semibold")
-    view.timeFormat = W.At(W.Select(themeCard, 160, timeFormats, Date.ClockFormat(), function(format)
-        TTR.db.timeFormat = format
-        TTR.Changed()
-    end, 32), themeCard, width - 174, 58)
+    view.timeFormat = W.At(W.TimeFormatSelect(themeCard, 160), themeCard, width - 174, 58)
     timeFormatLabel:SetPoint("RIGHT", view.timeFormat, "LEFT", -12, 0)
     createScaleControls(view, themeCard)
     view.heatmap = W.At(TTR.HeatmapSettings.Create(view, width), view, 22, 229)

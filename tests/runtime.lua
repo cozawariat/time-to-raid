@@ -21,6 +21,12 @@ function methods:SetHeight(value) self.height = value end
 function methods:SetTexture(value) self.texture = value end
 function methods:SetTexCoord(...) self.texCoords = { ... } end
 function methods:SetAtlas(value) self.atlas = value end
+function methods:SetNormalAtlas(value) self.normalAtlas = value end
+function methods:SetPushedAtlas(value) self.pushedAtlas = value end
+function methods:SetHighlightAtlas(value) self.highlightAtlas = value end
+function methods:SetNormalTexture(value) self.normalTexture = value end
+function methods:SetPushedTexture(value) self.pushedTexture = value end
+function methods:SetHighlightTexture(value) self.highlightTexture = value end
 function methods:GetWidth() return self.width or 0 end
 function methods:GetHeight() return self.height end
 function methods:SetScale(value) self.scale = value end

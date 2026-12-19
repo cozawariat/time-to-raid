@@ -4,10 +4,11 @@ local Picker = {}
 TTR.TimeZonePicker = Picker
 local menuWidth, listTop = 365, 38
 
-local function makeMenu(field, parent)
+local function makeMenu(field, parent, alignLeft)
     local menu = W.Panel(parent, menuWidth, listTop + 243, "panel", "card", "cardEdge")
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:SetPoint("TOPRIGHT", field, "BOTTOMRIGHT", 0, -4)
+    if alignLeft then menu:SetPoint("TOPLEFT", field, "BOTTOMLEFT", 0, -4)
+    else menu:SetPoint("TOPRIGHT", field, "BOTTOMRIGHT", 0, -4) end
     menu:EnableMouse(true)
     menu:EnableMouseWheel(true)
     menu.rows = {}
@@ -54,12 +55,12 @@ local function makeMenu(field, parent)
     return menu
 end
 
-function Picker.Field(parent)
+function Picker.Field(parent, alignLeft)
     local field = W.Button(parent, 239, 30, "", function(self)
         local open = self.menu and W.openMenu == self.menu
         W.CloseMenu()
         if open then return end
-        self.menu = self.menu or makeMenu(self, parent)
+        self.menu = self.menu or makeMenu(self, parent, alignLeft)
         self.menu.detect.zone = Zone.Detect()
         self.menu.detect:SetEnabled(self.menu.detect.zone ~= nil)
         self.menu:ShowOptions(self.index - 3)

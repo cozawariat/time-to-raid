@@ -25,7 +25,7 @@ local id, rev = "Player-8-A/old-dungeon", R.now
 receive("E", id, rev, leader.id, day, 1230, 120, "Deadmines", dungeon.kind, dungeon.key,
     0, "", rev, leader.id, "proposed", rev, leader.id)
 assert(member.Notifications.count == 0)
-member.Window.Show("calendar")
+member.Window.SetMode("full", "calendar")
 local calendar = member.Window.views.calendar
 member.Calendar.Open(calendar, day)
 assert(not calendar.sidebarTabs.events:IsShown())

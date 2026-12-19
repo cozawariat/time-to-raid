@@ -24,7 +24,7 @@ local leader, host = organizer.namespace, guildmate.namespace
 R.Advance(3)
 
 leader.Window.Show("availability")
-host.Window.Show("availability")
+host.Window.SetMode("full", "availability")
 local view = leader.Window.views.availability
 local officerView = host.Window.views.availability
 local panel = assert(view.sidebar, "The Guild Master can see the roster before saving a profile")

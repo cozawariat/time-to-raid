@@ -54,6 +54,7 @@ return function(runtime, leaderClient, peer)
     local instant = Zone.Absolute(warsaw, localDay, 45)
     assert(raid and raid.day == math.floor(instant / 1440) and raid.start == instant % 1440)
     assert(view.day == localDay and view.invite.name:GetText():find("^00:45"))
+    peer.Window.SetMode("full")
     peer.Window.ShowRaid(peer.guildData.raids[raid.id])
     local remoteView = peer.Window.views.calendar
     local remoteDay, remoteClock = Zone.Local("UTC-05:00", instant)

@@ -1,17 +1,18 @@
 local _, TTR = ...
-local W, Date, Guild, Sync = TTR.W, TTR.Date, TTR.Guild, TTR.Sync
-local Attendees, Theme, Events = TTR.Attendees, TTR.Theme, TTR.Events
-local Availability, Carousel = TTR.CalendarAvailability, TTR.EventCarousel
+local W, Date, Guild = TTR.W, TTR.Date, TTR.Guild
+local Attendees, Theme, EventPanel = TTR.Attendees, TTR.Theme, TTR.EventPanel
+local Availability = TTR.CalendarAvailability
 local TimeSlots = TTR.TimeSlotCarousel
 local Zone = TTR.TimeZone
 local Sidebar = {}
 TTR.CalendarSidebar = Sidebar
-local tabsTop, tabsHeight, paneTop = 46, 50, 106
-local margin, eventListGap = 14, 10
+Sidebar.Width = 510
+local tabsHeight = 50
+local margin = 14
 
-local function createPane(side, width)
+local function createPane(side, width, paneTop, bottom)
     local pane = CreateFrame("Frame", nil, side)
-    pane:SetSize(width, side:GetHeight() - paneTop - margin)
+    pane:SetSize(width, side:GetHeight() - paneTop - bottom)
     return W.At(pane, side, margin, paneTop)
 end
 
@@ -44,8 +45,7 @@ local function showForecastSlot(view, index)
     box.people:Update(data.day, data.duration, slot.start, data.profiles, nil, nil, nil, data.roster, data.zone)
 end
 
-local function createForecast(side, view, width)
-    local box = createPane(side, width)
+local function createForecast(box, view, width)
     box.slotTitle = W.Caption(box, "Best time slot", 0, 9, 11, "muted", width - 113)
     box.time = W.Caption(box, "", 0, 26, 20, "text", width - 113, "bold")
     box.time:SetWordWrap(false)
@@ -66,55 +66,6 @@ local function createForecast(side, view, width)
     local listHeight = box:GetHeight() - listTop - box.availability:GetHeight() - 8
     box.people = W.At(Attendees.Create(box, width, listHeight,
         "Nobody available for this slot."), box, 0, listTop)
-    return box
-end
-
-local function createEvents(side, view, width, onStep)
-    local box = createPane(side, width)
-    local body = CreateFrame("Frame", nil, box)
-    body:SetAllPoints()
-    box.body = body
-    local headerHeight, padding = 116, 11
-    local outline = 2
-    local header = W.At(W.Panel(body, width, headerHeight, "shell", "flat", "proposed"), body, 0, 0)
-    header.borderOverride = outline
-    box.header = header
-    box.headerArt = W.InstanceArt(header, outline, 0.86, 0.41)
-    box.manage = W.At(W.Button(header, 72, 23, "Manage", function(self)
-        TTR.EventActions.Open(self, view.selectedRaid)
-    end, false, "quiet", nil, "panelButton"), header, width - 72 - padding, 8)
-    local carouselTop = headerHeight + 4
-    box.carousel = W.At(Carousel.Create(body, width, onStep), body, 0, carouselTop)
-
-    local textWidth = width - 2 * padding
-    box.name = W.Caption(header, "", padding, 35, 18, "text", textWidth, "bold")
-    box.name:SetWordWrap(false)
-    box.dot = W.Dot(header, padding, 18, 6, "proposed")
-    box.kind = W.Caption(header, "", padding + 11, 14, 11, "proposed", textWidth - 94, "semibold")
-    box.kind:SetWordWrap(false)
-    box.time = W.Caption(header, "", padding, 63, 11, "text", textWidth)
-    box.time:SetWordWrap(false)
-    box.summary = W.Caption(header, "", padding, 87, 11, "text", textWidth - 148)
-    box.summary:SetWordWrap(false)
-    box.roles = TTR.EventRoster.Create(header, width - padding - 135, 82)
-    local footerTop = box:GetHeight() - 48
-    local listTop = carouselTop + box.carousel:GetHeight() + eventListGap
-    W.Line(body, 0, footerTop - 9, width, 1, "line")
-    box.people = W.At(Attendees.Create(body, width, footerTop - 14 - listTop,
-        "Nobody has signed up.", Sync.RemoveAttendee), body, 0, listTop)
-
-    box.confirm = W.At(W.Button(body, 95, 29, "Going", function()
-        Sync.Reply(view.selectedRaid, "yes")
-    end, true), body, 0, footerTop)
-    box.decline = W.At(W.Button(body, 100, 29, "Can't attend", function()
-        Sync.Reply(view.selectedRaid, "no")
-    end), body, 101, footerTop)
-    box.add = W.At(W.Button(body, 110, 29, "Add attendee", function()
-        TTR.GuildMemberPicker.Open(view.selectedRaid)
-    end, false, "quiet"), body, width - 110, footerTop)
-    box.response = W.Caption(body, "", 0, footerTop + 33, 10, "muted", width)
-    box.response:SetWordWrap(false)
-    return box
 end
 
 local function paintTab(button)
@@ -122,30 +73,42 @@ local function paintTab(button)
     W.Paint(button)
 end
 
-function Sidebar.Create(view, width, height, onStep, onTab)
+function Sidebar.Create(view, width, height, onStep, onTab, essential)
     local side = W.Panel(view, width, height, "sidebar", "sidebar")
     side:SetPoint("TOPRIGHT", view, "TOPRIGHT")
-    W.Line(side, 0, 0, 1, height, "line")
+    local tabsTop = essential and 8 or 46
+    local paneTop = tabsTop + tabsHeight + 10
     local inside = width - 2 * margin
-    view.dateText = W.Caption(side, "", 14, 14, 17, "heading", inside - 133, "bold")
-    view.dateText:SetWordWrap(false)
-    view.propose = W.At(W.Button(side, 109, 28, "New event", function()
-        local slot = view.forecast.selectedSlot
-        TTR.Window.OpenProposal(view.day, slot and slot.clock or view.best, view.duration.value,
-            slot and slot.instant or view.bestInstant)
-    end, true), side, width - 123, 10)
-    view.forecast = createForecast(side, view, inside)
-    view.invite = createEvents(side, view, inside, onStep)
-    view.forecast:Hide()
+    local availability = createPane(side, inside, paneTop, margin)
+    view.availabilityPane = availability
+    if essential then
+        view.weekly = TTR.Availability.Create(availability, true)
+        view.emptyEvents = W.Caption(side, "No upcoming events.", margin, paneTop + 8, 14, "muted", inside)
+        view.emptyEvents:Hide()
+    else
+        W.Line(side, 0, 0, 1, height, "line")
+        view.dateText = W.Caption(side, "", margin, 14, 17, "heading", inside - 133, "bold")
+        view.dateText:SetWordWrap(false)
+        view.propose = W.At(W.Button(side, 109, 28, "New event", function()
+            local slot = view.forecast.selectedSlot
+            TTR.Window.OpenProposal(view.day, slot and slot.clock or view.best, view.duration.value,
+                slot and slot.instant or view.bestInstant)
+        end, true), side, width - 123, 10)
+        view.forecast = availability
+        createForecast(availability, view, inside)
+        view.sectionTitle = W.Caption(side, "", margin, tabsTop + 16, 14, "heading", inside, "semibold")
+        view.sectionTitle:Hide()
+        view.noHistoricalEvents = W.Caption(side, "Select a day with a raid to see its details.", margin, tabsTop + 8, 12, "muted", inside)
+        view.noHistoricalEvents:Hide()
+    end
+    local events = createPane(side, inside, paneTop, essential and 2 * margin or margin)
+    view.invite = EventPanel.Create(events, view, inside, onStep, essential)
+    view.availabilityPane:Hide()
     view.invite:Hide()
 
     view.sidebarTabs = {}
     local tabWidth = inside / 2
     view.tabLine = W.Line(side, margin, tabsTop + tabsHeight, inside, 1, "line")
-    view.sectionTitle = W.Caption(side, "", margin, tabsTop + 16, 14, "heading", inside, "semibold")
-    view.sectionTitle:Hide()
-    view.noHistoricalEvents = W.Caption(side, "Select a day with a raid to see its details.", margin, tabsTop + 8, 12, "muted", inside)
-    view.noHistoricalEvents:Hide()
     local tabOptions = { { "events", "Events" }, { "availability", "Availability" } }
     for _, option in ipairs(tabOptions) do
         local key, label = option[1], option[2]
@@ -174,7 +137,7 @@ function Sidebar.Select(view, key)
     W.CloseMenu()
     view.sidebarTab = key
     view.invite:SetShown(key == "events")
-    view.forecast:SetShown(key == "availability")
+    view.availabilityPane:SetShown(key == "availability")
     for name, button in pairs(view.sidebarTabs) do
         button.active = name == key
         button.fill = button.active and "panel" or "sidebar"
@@ -220,50 +183,4 @@ function Sidebar.Forecast(view, result, canSchedule, profiles, now, roster)
     showForecastSlot(view, selectedIndex or bestIndex)
     local today = Zone.Today(view.zone, now)
     view.propose:SetEnabled(canSchedule and view.day >= today and view.day <= today + TTR.FutureDays)
-end
-
-function Sidebar.Proposal(view, event, index, total, canSchedule, profiles, rosterCount)
-    local box = view.invite
-    box.body:SetShown(event ~= nil)
-    box.headerArt:SetActivity(event and TTR.Instances.ForRaid(event.raid))
-    if not event then return end
-    local raid, replies = event.raid, event.replies
-    local eligible = Guild.raidMembers[TTR.playerID] ~= nil
-    local own = eligible and replies[TTR.playerID]
-    local replyOpen = Events.IsOpen(raid)
-    local canReply = eligible and replyOpen
-    local canManage = canSchedule and Events.CanManage(raid)
-    box.header.edge = raid.status
-    W.Paint(box.header)
-    box.kind:SetText(raid.status == "proposed" and "Proposed raid" or "Scheduled raid")
-    W.Color(box.kind, raid.status)
-    box.dot.tint = raid.status
-    box.dot:SetVertexColor(Theme.RGB(raid.status))
-    box.name:SetText(Events.Label(raid))
-    local size = TTR.Instances.PlayerLimit(raid)
-    local duration = string.format("%dh", raid.duration / 60)
-    box.time:SetText(size and string.format("%s · %d players", duration, size) or duration)
-    box.summary:SetText(string.format("%d going · %d declined · %d no reply", event.yes, event.no,
-        rosterCount - event.yes - event.no))
-    box.confirm:SetEnabled(canReply and (not own or own.answer ~= "yes"))
-    box.decline:SetEnabled(canReply and (not own or own.answer ~= "no"))
-    local response = replyOpen and "Choose your response" or "Replies closed"
-    if replyOpen and not eligible then response = "Only level 60 guild members can sign up."
-    elseif own and own.answer == "yes" then response = own.assignedBy and "Added by an organizer" or "You're going"
-    elseif own and own.answer == "no" then response = "You declined"
-    elseif own and own.answer == "removed" then response = "Removed by an organizer" end
-    local nativeStatus = TTR.CalendarPublisher.messages[raid.id]
-    local syncMessage
-    if raid.needsApproval then syncMessage = "The event time changed during scheduling. Schedule it again."
-    elseif raid.syncConflict then syncMessage = "Concurrent edits resolved. Review the event time."
-    end
-    local actionStatus = TTR.EventActions.messages[raid.id]
-    box.response:SetText(actionStatus or syncMessage or nativeStatus or response)
-    box.manage:SetShown(canManage and true or false)
-    box.add:SetShown(canManage and replyOpen and true or false)
-    Carousel.Update(box.carousel, index, total)
-    box.people:ClearAllPoints()
-    box.people:SetPoint("TOPLEFT", total > 1 and box.carousel or box.header, "BOTTOMLEFT", 0, -eventListGap)
-    box.people:Update(raid.day, raid.duration, raid.start, profiles, replies, raid.id, canManage and replyOpen)
-    TTR.EventRoster.Update(box.roles, box.people.items, size)
 end

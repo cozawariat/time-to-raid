@@ -10,6 +10,8 @@ Time to Raid is an English-language guild raid planner for World of Warcraft: Fo
 
 ## Use
 
+- **Essential** opens by default for guild members without organizer permissions. Characters outside a guild open the full calendar in demo mode by default. In **Essential**, browse all upcoming raids in **Events**, check who signed up, and respond with **Going** or **Can't attend**. In **Availability**, edit your weekly schedule and roles or choose a 12-hour or 24-hour time format.
+- Use the red arrow button next to **Close** to switch between **Essential** and **Full view**. The addon remembers your choice on each character.
 - Pick a raid from the searchable list in **Events**. Version 0.6.8 filters older dungeon entries out of the addon's calendar and notifications.
 - In **Availability & Roles**, select all roles your character can play and choose your time zone. At least one role is required to save. New profiles start with the UTC offset from your system clock. The Time zone menu lists fixed offsets with example locations and can detect your current offset again. Weekly hours and date overrides use the saved time zone. Hover over a likelihood button to see its label. Pick 1, 2, 3 or 4 hours or use ∞ for an open-ended session. Set a reminder every 1 to 7 days.
 - In **Calendar**, click a day to see its **Availability**. Use the time slot buttons or arrows to see who is available for each suggested slot. **New event** uses the displayed slot. The **Events** tab appears on dates with at least one proposal or scheduled event. The calendar and event form show dates and 24-hour times in your chosen time zone. A player's entry shows their start as it appears to you and their declared duration, for example `21:00 +3h`. Hover over a day for a preview.

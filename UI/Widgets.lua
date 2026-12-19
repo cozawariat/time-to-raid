@@ -219,15 +219,17 @@ for level = 0, 4 do
     }
 end
 
-function W.LikelihoodChoices(parent, onChange)
-    return W.Choices(parent, likelihoodOptions, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange)
+function W.LikelihoodChoices(parent, onChange, size, gap)
+    size = size or availabilityChoiceSize
+    return W.Choices(parent, likelihoodOptions, size, size, gap or availabilityChoiceGap, onChange)
 end
 
 local availabilityDurations = { { 60, "1", tooltip = "1 hour" }, { 120, "2", tooltip = "2 hours" }, { 180, "3", tooltip = "3 hours" },
     { 240, "4", tooltip = "4 hours" }, { 0, icon = "Infinity", tooltip = "No time limit" } }
 
-function W.AvailabilityDurationChoices(parent, onChange)
-    return W.Choices(parent, availabilityDurations, availabilityChoiceSize, availabilityChoiceSize, availabilityChoiceGap, onChange)
+function W.AvailabilityDurationChoices(parent, onChange, size, gap)
+    size = size or availabilityChoiceSize
+    return W.Choices(parent, availabilityDurations, size, size, gap or availabilityChoiceGap, onChange)
 end
 
 function W.InstanceArt(parent, inset, leftShade, rightShade)
@@ -354,6 +356,15 @@ function W.Select(parent, width, options, value, onChange, height, decorated, to
     end)
     button:SetValue(value)
     return button
+end
+
+local timeFormats = { { 12, "12-hour (AM/PM)" }, { 24, "24-hour" } }
+
+function W.TimeFormatSelect(parent, width)
+    return W.Select(parent, width, timeFormats, TTR.Date.ClockFormat(), function(format)
+        TTR.db.timeFormat = format
+        TTR.Changed()
+    end, 32)
 end
 
 W.DurationOptions = {}
