@@ -144,7 +144,10 @@ end
 
 function Availability.Open(view)
     Availability.Refresh(view)
-    if view.loaded then return end
+    if view.loaded then
+        for _, row in ipairs(view.rows) do row.start:SetValue(row.start.value) end
+        return
+    end
     view.loaded = true
     local profile = TTR.character.profile
     view.roles = Roles.Copy(Roles.Selection(profile))

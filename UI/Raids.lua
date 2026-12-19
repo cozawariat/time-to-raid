@@ -208,6 +208,7 @@ function Raids.OpenEdit(view, raid)
 end
 
 function Raids.Refresh(view)
+    view.start:SetValue(view.start.value)
     local data = TTR.guildData
     local allowed = Guild.CanSchedule(Guild.me)
     local editing = view.editing

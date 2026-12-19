@@ -3,7 +3,7 @@ local W, Date = TTR.W, TTR.Date
 local Carousel = {}
 TTR.TimeSlotCarousel = Carousel
 
-local buttonWidth, buttonGap, arrowWidth = 50, 6, 24
+local buttonWidth, buttonGap, arrowWidth = 64, 6, 24
 local startX = arrowWidth + 8
 local step = buttonWidth + buttonGap
 

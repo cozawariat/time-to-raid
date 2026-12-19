@@ -13,7 +13,7 @@ local function minuteAt(value, offset)
     return ((quarter + offset) * 15) % 60
 end
 
-local function makeReel(parent, x, caption, valueAt, onChange)
+local function makeReel(parent, x, caption, valueAt, onChange, formatValue)
     local width = 112
     local label = W.Caption(parent, caption, x, 49, 11, "muted", width, "semibold")
     label:SetJustifyH("CENTER")
@@ -22,7 +22,8 @@ local function makeReel(parent, x, caption, valueAt, onChange)
     function reel:SetValue(value)
         self.value = value
         for offset, row in pairs(self.rows) do
-            row.label:SetText(string.format("%02d", valueAt(value, offset)))
+            local rowValue = valueAt(value, offset)
+            row.label:SetText(formatValue and formatValue(rowValue) or string.format("%02d", rowValue))
         end
     end
 
@@ -80,7 +81,7 @@ local function makeClock(parent)
     local function refreshReadout()
         clock.readout:SetText(Date.Clock(selectedTime()))
     end
-    clock.hours = makeReel(clock, 42, "Hour", hourAt, refreshReadout)
+    clock.hours = makeReel(clock, 42, "Hour", hourAt, refreshReadout, Date.ClockHour)
     clock.minutes = makeReel(clock, 180, "Minute", minuteAt, refreshReadout)
     local colon = W.Text(clock, ":", 20, "accent", nil, "bold")
     colon:SetPoint("CENTER", clock, "TOP", 0, -135)

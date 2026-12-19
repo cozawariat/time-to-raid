@@ -1,8 +1,9 @@
 local _, TTR = ...
-local W, Guild = TTR.W, TTR.Guild
+local W, Guild, Date = TTR.W, TTR.Guild, TTR.Date
 local Settings = {}
 TTR.Settings = Settings
 local permissionsTop = 360
+local timeFormats = { { 12, "12-hour (AM/PM)" }, { 24, "24-hour" } }
 
 local function rankList()
     local names, seen = {}, {}
@@ -85,6 +86,7 @@ function Settings.Refresh(view)
         end
     end
     view.theme:SetValue(TTR.Theme.CurrentName())
+    view.timeFormat:SetValue(Date.ClockFormat())
     view.scheduledFirst:SetChecked(TTR.db.showScheduledRaidsFirst ~= false)
     refreshScaleControls(view)
 
@@ -127,10 +129,16 @@ function Settings.Create(parent)
     local themes = {}
     for _, name in ipairs(TTR.Theme.Names) do themes[#themes + 1] = { name, name } end
     view.theme = W.At(W.Select(themeCard, 160, themes, TTR.Theme.CurrentName(), TTR.Theme.Select, 32), themeCard, width - 174, 13)
-    view.scheduledFirst = W.At(W.CheckButton(themeCard, width - 26, "Show scheduled raids first on calendar tiles", function()
+    view.scheduledFirst = W.At(W.CheckButton(themeCard, 420, "Show scheduled raids first on calendar tiles", function()
         TTR.db.showScheduledRaidsFirst = TTR.db.showScheduledRaidsFirst == false
         Settings.Refresh(view)
     end), themeCard, 13, 57)
+    local timeFormatLabel = W.Text(themeCard, "Time format", 14, "text", nil, "semibold")
+    view.timeFormat = W.At(W.Select(themeCard, 160, timeFormats, Date.ClockFormat(), function(format)
+        TTR.db.timeFormat = format
+        TTR.Changed()
+    end, 32), themeCard, width - 174, 58)
+    timeFormatLabel:SetPoint("RIGHT", view.timeFormat, "LEFT", -12, 0)
     createScaleControls(view, themeCard)
     view.heatmap = W.At(TTR.HeatmapSettings.Create(view, width), view, 22, 229)
 

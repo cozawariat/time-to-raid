@@ -60,9 +60,27 @@ function Date.Label(day, withYear)
     return withYear and label .. " " .. p.year or label
 end
 
+function Date.ClockFormat()
+    return TTR.db and TTR.db.timeFormat == 12 and 12 or 24
+end
+
+local function twelveHour(hour)
+    return (hour - 1) % 12 + 1, hour < 12 and "AM" or "PM"
+end
+
+function Date.ClockHour(hour)
+    if Date.ClockFormat() == 12 then return string.format("%d %s", twelveHour(hour)) end
+    return string.format("%02d", hour)
+end
+
 function Date.Clock(minute)
     minute = minute % 1440
-    return string.format("%02d:%02d", math.floor(minute / 60), minute % 60)
+    local hour = math.floor(minute / 60)
+    if Date.ClockFormat() == 12 then
+        local displayHour, period = twelveHour(hour)
+        return string.format("%d:%02d %s", displayHour, minute % 60, period)
+    end
+    return string.format("%02d:%02d", hour, minute % 60)
 end
 
 function Date.StartAndDuration(start, duration)
